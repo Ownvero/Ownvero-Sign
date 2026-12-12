@@ -1,5 +1,8 @@
 import type { PDFDocument, PDFImage } from "pdf-lib";
-import sharp from "sharp";
+import { decodeImage, ImageQueue } from "./image-process.js";
+import { imageSize } from "./image-header.js";
+
+const queue = new ImageQueue();
 
 // Never ask an image decoder to select a loader solely from a user-provided MIME type.
 export function imageLoader(document: PDFDocument, signature = false) {
@@ -14,59 +17,32 @@ export function imageLoader(document: PDFDocument, signature = false) {
       url,
     );
     if (!match) throw new RangeError("Use a PNG or JPEG image.");
-    const data = Buffer.from(match[2], "base64");
-    if (signature && data.byteLength > 1_048_576)
-      throw new RangeError("Use a signature image smaller than 1 MB.");
-    const isPng = match[1] === "png";
-    const magic = Buffer.from(isPng ? "89504e470d0a1a0a" : "ffd8ff", "hex");
-    if (!data.subarray(0, magic.length).equals(magic))
-      throw new RangeError("Invalid image format.");
-    try {
-      const decoder = sharp(data, {
-        limitInputPixels: signature ? 4_000_000 : 16_000_000,
-        failOn: "warning",
-      });
-      const meta = await decoder.metadata();
-      pixels += meta.width * meta.height;
-      if (
-        meta.format !== match[1] ||
-        (meta.pages ?? 1) > 1 ||
-        pixels > 120_000_000 ||
-        meta.width > 10000 ||
-        meta.height > 10000
-      )
-        throw new Error();
-      const bound = signature ? 1024 : 2600;
-      decoder.autoOrient().resize({
-        width: bound,
-        height: bound,
-        fit: "inside",
-        withoutEnlargement: true,
-      });
-      if (signature) {
-        const pixels = await decoder
-          .clone()
-          .flatten({ background: "white" })
-          .greyscale()
-          .raw()
-          .toBuffer();
-        if (!pixels.some((value) => value < 210))
-          throw new RangeError("Empty image");
+    return queue.run(async () => {
+      const data = Buffer.from(match[2], "base64");
+      if (signature && data.byteLength > 1_048_576)
+        throw new RangeError("Use a signature image smaller than 1 MB.");
+      const format = match[1] === "png" ? "png" : "jpeg";
+      pixels += imageSize(data, format, signature ? 4_000_000 : 16_000_000);
+      if (pixels > 120_000_000)
+        throw new RangeError("Use fewer or smaller images.");
+      try {
+        const output = await decodeImage(data, signature);
+        const type = output[0] === 0x89 ? "png" : "jpeg";
+        const bound = signature ? 1024 : 2600;
+        imageSize(output, type, bound * bound, bound);
+        const bytes =
+          output.byteOffset === 0 ? output : Uint8Array.from(output);
+        const asset =
+          type === "png"
+            ? await document.embedPng(bytes)
+            : await document.embedJpg(bytes);
+        seen.set(url, asset);
+        return asset;
+      } catch {
+        throw new RangeError(
+          "Use a smaller, valid, single-frame PNG or JPEG image.",
+        );
       }
-      const asset =
-        signature || meta.hasAlpha
-          ? await document.embedPng(await decoder.png().toBuffer())
-          : await document.embedJpg(
-              await decoder
-                .jpeg({ quality: 95, chromaSubsampling: "4:4:4" })
-                .toBuffer(),
-            );
-      seen.set(url, asset);
-      return asset;
-    } catch {
-      throw new RangeError(
-        "Use a smaller, valid, single-frame PNG or JPEG image.",
-      );
-    }
+    });
   };
 }

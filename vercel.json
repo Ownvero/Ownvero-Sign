@@ -5,7 +5,7 @@
   "outputDirectory": "dist/web",
   "functions": {
     "api/pactora.ts": {
-      "includeFiles": "{assets/*.ttf,server/*.sql,dist/web/index.html}",
+      "includeFiles": "{assets/*.ttf,server/*.sql,dist/web/index.html,dist/server/image-worker.js,node_modules/sharp/**,node_modules/@img/**,node_modules/detect-libc/**,node_modules/semver/**}",
       "maxDuration": 150
     }
   },

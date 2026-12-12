@@ -1,3 +1,4 @@
+import { Verify } from "./verify";
 import { Intelligence } from "./intelligence";
 import { useEffect, useState } from "react";
 import { VStack } from "@astryxdesign/core/Stack";
@@ -102,6 +103,12 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
         ),
       );
   }, [completed, path, d.digest, run]);
+  useEffect(() => {
+    if (!["In progress", "In review", "Approved"].includes(d.status)) return;
+    const update = () => void refresh();
+    window.addEventListener("focus", update);
+    return () => window.removeEventListener("focus", update);
+  }, [d.status, refresh]);
   const related = data.documents.filter(
     (other) => other.parent === d.id || d.parent === other.id,
   );
@@ -169,8 +176,12 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
               <>
                 <h2>{data.smtp ? "Delivery queued" : "Share signing links"}</h2>
                 <p>
-                  Share each link privately with its named recipient. Expires{" "}
-                  {date(d.expires)}.
+                  {["localhost", "127.0.0.1", "[::1]"].includes(
+                    location.hostname,
+                  )
+                    ? "These links work only on this computer. Try signing in a private window. For remote recipients, configure an HTTPS address."
+                    : "Share each link privately with its named recipient."}{" "}
+                  Expires {date(d.expires)}.
                 </p>
                 {d.links.map((l) => (
                   <article key={l.index} className="recipient">
@@ -281,6 +292,7 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                 </section>
               </>
             )}
+            {completed && !archive && <Verify id={d.id} />}
             {d.attachments.map((a) => (
               <a
                 key={a.index}

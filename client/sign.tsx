@@ -4,6 +4,19 @@ import { CheckCircle2, Download, LockKeyhole } from "lucide-react";
 import { consent, type Field } from "../shared/model";
 import { Brand, Primary, Input, api, request, Select, useAction } from "./ui";
 import { imageFile, Pages } from "./pages";
+import { saveFile, sha256 } from "./download";
+import { requiredAnswers } from "../shared/readiness";
+interface Receipt {
+  download?: string;
+  fingerprint?: string;
+}
+function jump(id: string) {
+  const area = document.getElementById(id);
+  if (!area) return;
+  area.scrollIntoView({ block: "center" });
+  const target = area.querySelector<HTMLElement>("input,select,canvas") || area;
+  target.focus({ preventScroll: true });
+}
 interface Review {
   name: string;
   role: string;
@@ -76,6 +89,8 @@ export function Signing({ token }: { token: string }) {
   const [file, pdf] = useState<Blob | null>(null),
     [info, show] = useState<Review>(),
     [done, finish] = useState(""),
+    [copy, receipt] = useState<Receipt>(),
+    [saved, savedCopy] = useState(false),
     [ready, pages] = useState(0);
   const [mark, sign] = useState(""),
     [mode, select] = useState("Type"),
@@ -85,13 +100,7 @@ export function Signing({ token }: { token: string }) {
   async function open() {
     const data = await api<Review>("recipient/open", credentials);
     const blob = await (await request("recipient/file", credentials)).blob();
-    const digest = Array.from(
-      new Uint8Array(
-        await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()),
-      ),
-    )
-      .map((n) => n.toString(16).padStart(2, "0"))
-      .join("");
+    const digest = await sha256(await blob.arrayBuffer());
     if (digest !== data.digest) throw Error("File integrity check failed");
     pdf(blob);
     show(data);
@@ -107,23 +116,84 @@ export function Signing({ token }: { token: string }) {
       else await firstOpen();
     });
   }, [token, run]);
+  useEffect(() => {
+    if (done) {
+      history.replaceState(null, "", location.pathname + "#/completed");
+      window.scrollTo(0, 0);
+    }
+  }, [done]);
   const review = info?.role === "approver";
   const fields =
     info?.fields.filter((f) => f.when === -1 || answers[f.when] === "true") ||
     [];
+  const missing = requiredAnswers(fields, answers);
+  const remaining = missing.length + Number(!mark.trim()) + Number(!ok);
   return (
     <article className="ceremony">
       <header className="top">
         <Brand />
-        <small>
-          <LockKeyhole /> Personal link
-        </small>
+        {info && !done && remaining > 0 ? (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() =>
+              jump(
+                missing.length
+                  ? "answer-" + missing[0]
+                  : !mark.trim()
+                    ? "sign-mark"
+                    : "consent",
+              )
+            }
+          >
+            Next · {remaining} remaining
+          </button>
+        ) : (
+          <small>
+            <LockKeyhole /> Personal link
+          </small>
+        )}
       </header>
       {done ? (
         <section className="success">
           <CheckCircle2 />
           <h1>{done}</h1>
-          <p>You can close this window.</p>
+          {copy?.download && !saved ? (
+            <VStack gap={4}>
+              <p>
+                Everyone has signed. Your one-time download is available for ten
+                minutes. Save it before you leave this page.
+              </p>
+              {error}
+              <Primary
+                label="Save signed PDF"
+                busy={busy}
+                action={() =>
+                  void run(async () => {
+                    const blob = await (
+                      await request("recipient/copy", { ticket: copy.download })
+                    ).blob();
+                    if (
+                      (await sha256(await blob.arrayBuffer())) !==
+                      copy.fingerprint
+                    )
+                      throw Error(
+                        "This copy failed its integrity check. Ask the sender for a new one.",
+                      );
+                    saveFile(blob, "signed-agreement.pdf");
+                    savedCopy(true);
+                    receipt(undefined);
+                  })
+                }
+              />
+              <small>If the download fails, ask the sender for a copy.</small>
+            </VStack>
+          ) : (
+            <>
+              {saved && <output>Signed copy saved</output>}
+              <p>You can close this window.</p>
+            </>
+          )}
         </section>
       ) : !info ? (
         <section className="gate">
@@ -178,7 +248,17 @@ export function Signing({ token }: { token: string }) {
                 fields
                   .filter((f) => f.page === page)
                   .map((f) => (
-                    <mark
+                    <button
+                      type="button"
+                      className="field recipient-spot"
+                      aria-label={"Go to " + (f.label || f.type)}
+                      onClick={() =>
+                        jump(
+                          f.type === "signature"
+                            ? "sign-mark"
+                            : "answer-" + f.index,
+                        )
+                      }
                       key={f.index}
                       style={{
                         top: f.y * 100 + "%",
@@ -188,7 +268,7 @@ export function Signing({ token }: { token: string }) {
                       }}
                     >
                       {f.label || f.type}
-                    </mark>
+                    </button>
                   ))
               }
             />
@@ -233,7 +313,7 @@ export function Signing({ token }: { token: string }) {
                       fill((old) => ({ ...old, [key]: v })),
                     options = f.options.split(",").map((s) => s.trim());
                   return (
-                    <section key={key}>
+                    <section key={key} id={"answer-" + key}>
                       {f.type === "checkbox" ? (
                         <label className="check">
                           <input
@@ -293,53 +373,60 @@ export function Signing({ token }: { token: string }) {
                     </section>
                   );
                 })}
-              <h2>{review ? "Your approval" : "Your signature"}</h2>
-              {!review && (
-                <nav className="tabs">
-                  {["Type", "Draw", "Upload"].map((m) => (
-                    <button
-                      type="button"
-                      key={m}
-                      aria-pressed={m === mode}
-                      onClick={() => {
-                        select(m);
-                        sign("");
-                      }}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </nav>
-              )}
-              {mode === "Type" ? (
-                <>
-                  <Input
-                    label="Your full name"
-                    maxLength={90}
-                    value={mark}
-                    onChange={(e) => sign(e.target.value)}
-                  />
-                  {mark && <em className="signature">{mark}</em>}
-                </>
-              ) : mode === "Draw" ? (
-                <Draw save={sign} />
-              ) : (
-                <>
-                  <Input
-                    label="Signature image"
-                    type="file"
-                    accept="image/png,image/jpeg"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file)
-                        void run(async () => sign(await imageFile(file)));
-                    }}
-                  />
-                  {mark && <img className="pad" src={mark} alt="Signature" />}
-                </>
-              )}
+              <section id="sign-mark">
+                <VStack gap={3}>
+                  <h2>{review ? "Your approval" : "Your signature"}</h2>
+                  {!review && (
+                    <nav className="tabs">
+                      {["Type", "Draw", "Upload"].map((m) => (
+                        <button
+                          type="button"
+                          key={m}
+                          aria-pressed={m === mode}
+                          onClick={() => {
+                            select(m);
+                            sign("");
+                          }}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </nav>
+                  )}
+                  {mode === "Type" ? (
+                    <>
+                      <Input
+                        label="Your full name"
+                        maxLength={90}
+                        value={mark}
+                        onChange={(e) => sign(e.target.value)}
+                      />
+                      {mark && <em className="signature">{mark}</em>}
+                    </>
+                  ) : mode === "Draw" ? (
+                    <Draw save={sign} />
+                  ) : (
+                    <>
+                      <Input
+                        label="Signature image"
+                        type="file"
+                        accept="image/png,image/jpeg"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file)
+                            void run(async () => sign(await imageFile(file)));
+                        }}
+                      />
+                      {mark && (
+                        <img className="pad" src={mark} alt="Signature" />
+                      )}
+                    </>
+                  )}
+                </VStack>
+              </section>
               <label className="check">
                 <input
+                  id="consent"
                   type="checkbox"
                   checked={ok}
                   onChange={(e) => consented(e.target.checked)}
@@ -349,11 +436,11 @@ export function Signing({ token }: { token: string }) {
               {error}
               <Primary
                 label={review ? "Approve document" : "Sign document"}
-                disabled={!ready || !ok || !mark.trim()}
+                disabled={!ready || remaining > 0}
                 busy={busy}
                 action={() =>
                   void run(async () => {
-                    await api("recipient/act", {
+                    const result = await api<Receipt>("recipient/act", {
                       ...credentials,
                       digest: info.digest,
                       mark,
@@ -364,6 +451,7 @@ export function Signing({ token }: { token: string }) {
                           .map((f) => [f.index, answers[f.index]]),
                       ),
                     });
+                    receipt(result);
                     finish(review ? "Approval recorded" : "Signature recorded");
                   })
                 }

@@ -100,8 +100,14 @@ test("work queue prioritises overdue tasks, approval release, then renewals and 
       { ...doc, id: "c", status: "Draft" },
     ],
     [
-      { title: "Report", due: "2030-11-30", doc: "a", done: false },
-      { title: "Closed", due: "2030-10-01", doc: "a", done: true },
+      {
+        id: "task1",
+        title: "Report",
+        due: "2030-11-30",
+        doc: "a",
+        done: false,
+      },
+      { id: "task2", title: "Closed", due: "2030-10-01", doc: "a", done: true },
     ],
     "2030-12-27",
   );

@@ -32,11 +32,32 @@ export async function init() {
     throw new Error(
       "Set DATABASE_URL, SECRET (32 hex-encoded bytes) and APP_URL (origin, HTTPS outside loopback)",
     );
+  const schema = await Promise.all(
+    ["schema", "mailboxes", "oidc"].map((name) =>
+      readFile("server/" + name + ".sql", "utf8"),
+    ),
+  );
+  const digest = sha(JSON.stringify(schema));
   await tx(async (db) => {
     await db.query("select pg_advisory_xact_lock(774320)");
-    await db.query(await readFile("server/schema.sql", "utf8"));
-    await db.query(await readFile("server/mailboxes.sql", "utf8"));
-    await db.query(await readFile("server/oidc.sql", "utf8"));
+    // Even ALTER ... IF NOT EXISTS takes an exclusive lock. Avoid running it
+    // against active requests when another instance has applied this build.
+    await db.query(
+      "create table if not exists pactora_schema(singleton boolean primary key check(singleton), fingerprint text not null)",
+    );
+    if (
+      await one(
+        db,
+        "select 1 from pactora_schema where singleton and fingerprint=$1",
+        [digest],
+      )
+    )
+      return;
+    for (const statement of schema) await db.query(statement);
+    await db.query(
+      "insert into pactora_schema values(true,$1) on conflict(singleton) do update set fingerprint=excluded.fingerprint",
+      [digest],
+    );
   });
 }
 export class Problem extends Error {

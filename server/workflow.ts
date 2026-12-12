@@ -39,7 +39,12 @@ import {
 } from "./evidence.js";
 import { enqueue, notify, webhook } from "./jobs.js";
 export async function links(db: DB, d: Doc, u: User) {
-  if (u.role === "viewer" || d.expires <= new Date()) return [];
+  if (
+    u.role === "viewer" ||
+    (u.role !== "owner" && u.id !== d.owner) ||
+    d.expires <= new Date()
+  )
+    return [];
   return (await decisions(db, d.id)).flatMap((r) =>
     r.nonce ? [{ index: r.idx, url: link(r.nonce) }] : [],
   );
@@ -184,6 +189,7 @@ async function finalise(db: DB, d: Doc, all: Decision[], chain: string) {
       "The completed agreement is attached.",
     );
   await webhook(db, d.id, "completed");
+  return sha(bytes);
 }
 async function validateAnswers(d: Doc, index: number, raw: unknown) {
   const input = z.record(z.string(), z.string()).parse(raw);
@@ -246,6 +252,30 @@ async function recipient(
   action: string,
   body: Record<string, unknown>,
 ) {
+  if (action === "copy") {
+    const ticket = z
+      .string()
+      .regex(/^[\w-]{43}$/)
+      .parse(body.ticket);
+    const claimed = await one(
+      db,
+      "delete from copy_grants where hashed=$1 and expires>clock_timestamp() returning doc",
+      [sha(ticket)],
+    );
+    check(
+      claimed,
+      "Download has expired or was already used. Ask the sender for your copy.",
+      410,
+    );
+    const record = await one<Doc>(
+      db,
+      "select * from docs where id=$1 and status='Completed'",
+      [claimed.doc],
+    );
+    check(record?.final && record.proof, "Completed copy unavailable", 410);
+    verifyFiles(record);
+    return pdf(record.final, "signed-agreement");
+  }
   const [nonce, tag] = z
     .string()
     .regex(/^[\w-]{43}\.[\w-]{43}$/)
@@ -284,6 +314,8 @@ async function recipient(
       p.email,
       "Verification code",
       "Your one-time code is " + code + ". It expires in 10 minutes.",
+      undefined,
+      mac(nonce + code),
     );
     return { ok: true };
   }
@@ -416,8 +448,15 @@ async function recipient(
   );
   const updated = await decisions(db, d.id),
     next = pending(d, updated);
-  if (!next.length) await finalise(db, d, updated, chain);
-  else if (
+  if (!next.length) {
+    const fingerprint = await finalise(db, d, updated, chain);
+    const download = random();
+    await db.query("insert into copy_grants(doc,hashed) values($1,$2)", [
+      d.id,
+      sha(download),
+    ]);
+    return { status: "Completed", download, fingerprint };
+  } else if (
     p.role === "approver" &&
     d.draft.parties[next[0]].role !== "approver"
   ) {
@@ -439,7 +478,7 @@ async function recipient(
         d.draft.title + " is ready to send.",
       );
   } else await activate(db, d);
-  return { status: next.length ? "Recorded" : "Completed" };
+  return { status: "Recorded" };
 }
 export function workflow(app: Express) {
   app.post(

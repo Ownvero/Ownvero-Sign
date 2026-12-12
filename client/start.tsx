@@ -395,13 +395,13 @@ export function NextActions({
           next 14 days.
         </p>
       ) : (
-        list.slice(0, expanded ? undefined : 3).map((v, i) => (
+        list.slice(0, expanded ? undefined : 3).map((v) => (
           <button
             type="button"
             className="action-row"
             data-urgent={v.priority === 0}
             onClick={() => open(v.doc)}
-            key={v.doc + v.title + i}
+            key={v.key}
           >
             {v.kind === "Draft" ? (
               <FilePenLine />

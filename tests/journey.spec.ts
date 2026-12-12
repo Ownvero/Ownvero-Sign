@@ -71,6 +71,18 @@ test("owner creates, requests approval and sends, separate browsers review and s
     });
     if (!url) throw Error("Missing personal link");
     await person.goto(url);
+    if (!reviewer) {
+      await expect(person.locator(".paper img").first()).toBeVisible();
+      await person.screenshot({
+        path: out + "next-mobile.png",
+        animations: "disabled",
+      });
+      expect(
+        await person.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(390);
+    }
+    await person.getByRole("button", { name: "Next · 2 remaining" }).click();
+    await expect(person.getByLabel("Your full name")).toBeFocused();
     await person
       .getByLabel("Your full name")
       .fill(reviewer ? "Alex Cole" : "Jamie Reed");
@@ -93,8 +105,20 @@ test("owner creates, requests approval and sends, separate browsers review and s
         name: reviewer ? "Approval recorded" : "Signature recorded",
       }),
     ).toBeVisible();
+    if (!reviewer) {
+      await person.screenshot({
+        path: out + "recipient-complete.png",
+        fullPage: true,
+      });
+      const take = person.waitForEvent("download");
+      await person.getByRole("button", { name: "Save signed PDF" }).click();
+      expect((await take).suggestedFilename()).toBe("signed-agreement.pdf");
+      await expect(person.getByText("Signed copy saved")).toBeVisible();
+      expect(person.url()).not.toContain("/sign/");
+    }
     await person.close();
-    await page.reload();
+    await page.bringToFront();
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   }
   await expect(page.getByRole("link", { name: "Signed PDF" })).toBeVisible();
   await page.getByLabel("Contract value").fill("4200");
@@ -106,6 +130,49 @@ test("owner creates, requests approval and sends, separate browsers review and s
   ).toBeVisible();
   await expect(page.locator(".paper img").first()).toBeVisible();
   await shot("agreement");
+  await page.getByRole("button", { name: "Verify files" }).click();
+  await expect(
+    page.getByText("All three files match", { exact: true }),
+  ).toBeVisible();
+  await shot("verified");
+  const take = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download evidence pack" }).click();
+  const bundle = await take;
+  await bundle.saveAs(out + "evidence-example.zip");
+  const { readFile } = await import("node:fs/promises");
+  const { unzipSync } = await import("fflate");
+  const parts = unzipSync(await readFile(await bundle.path()));
+  expect(Object.keys(parts)).toEqual(
+    expect.arrayContaining([
+      "source.pdf",
+      "final.pdf",
+      "certificate.pdf",
+      "proof.json",
+      "public-key.pem",
+      "SHA256SUMS",
+    ]),
+  );
+  await page.getByLabel("Compare a PDF").setInputFiles({
+    name: "copy.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(parts["final.pdf"]),
+  });
+  await expect(page.getByText("Exact match to the signed PDF")).toBeVisible();
+  await page.getByLabel("Compare a PDF").setInputFiles({
+    name: "changed.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.concat([
+      Buffer.from(parts["final.pdf"]),
+      Buffer.from("changed"),
+    ]),
+  });
+  await expect(
+    page.getByText("No match to any of the three files"),
+  ).toBeVisible();
+  await page
+    .locator("dialog")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
   await page.getByRole("button", { name: "Start renewal" }).click();
   await expect(page.getByLabel("Document title")).toHaveValue(/Renewal/);
   await page.getByRole("button", { name: "Save and close" }).click();
@@ -366,4 +433,101 @@ test("an independent account signs by link without sender access, and suspended 
   expect((await staff.request.get("/api/workspace")).status()).toBe(401);
   await other.close();
   await staff.close();
+});
+
+test("guided preparation connects the brief, recipient and price to an editable agreement", async ({
+  page,
+}) => {
+  const result = await page.request.post("/api/setup", {
+    headers: { origin: process.env.APP_URL || "" },
+    data: {
+      workspace: "Haven Studio",
+      key: process.env.SETUP_KEY,
+      email: randomUUID() + "@example.org",
+      name: "Rowan Ellis",
+      password: randomUUID(),
+    },
+  });
+  expect(result.ok()).toBeTruthy();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Guide me through it" }).click();
+  await page.getByLabel("Signer’s name").fill("Jamie Reed");
+  await page.getByLabel("Signer’s email").fill("jamie@example.org");
+  await page.getByLabel("Client or counterparty").fill("Elm Gallery");
+  await page.getByLabel("Payment terms in days").fill("30");
+  await page
+    .getByLabel("Project scope")
+    .fill(
+      "Create the exhibition identity and a wayfinding system for the gallery’s spring programme.",
+    );
+  await page.getByLabel("Project fee (optional)").fill("8200");
+  await page.screenshot({
+    path: "output/playwright/guided.png",
+    animations: "disabled",
+  });
+  await page.getByRole("button", { name: "Open editable draft" }).click();
+  await expect(page.getByLabel("Document title")).toHaveValue(/Elm Gallery/);
+  await expect(page.getByLabel("Document content")).toHaveValue(/wayfinding/);
+  await page
+    .getByRole("button", { name: "Send for signature", exact: true })
+    .click();
+  await expect(
+    page.getByText("Content and routing checks passed"),
+  ).toBeVisible();
+  await expect(page.locator("dialog .paper").first()).toContainText("8200");
+  await page.getByRole("button", { name: /Review · Recipients/ }).click();
+  await expect(page.getByLabel("Recipient email")).toHaveValue(
+    "jamie@example.org",
+  );
+});
+
+test("owner enables two-step sign-in and consumes a recovery code in a new browser", async ({
+  page,
+  browser,
+}) => {
+  const { TOTP, Secret } = await import("otpauth");
+  const email = randomUUID() + "@example.org",
+    password = randomUUID();
+  const result = await page.request.post("/api/setup", {
+    headers: { origin: process.env.APP_URL || "" },
+    data: {
+      workspace: "Haven Studio",
+      key: process.env.SETUP_KEY,
+      email,
+      name: "Rowan Ellis",
+      password,
+    },
+  });
+  expect(result.ok()).toBeTruthy();
+  await page.goto("/");
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Set up authenticator" }).click();
+  await page.getByLabel("Current password").fill(password);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  const key = await page.locator("dialog code").textContent();
+  if (!key) throw Error("Missing enrolment code");
+  await page
+    .getByLabel("Authenticator code", { exact: true })
+    .fill(new TOTP({ secret: Secret.fromBase32(key) }).generate());
+  await page.getByRole("button", { name: "Enable two-step sign-in" }).click();
+  const codes = (await page.locator("dialog pre").innerText())
+    .trim()
+    .split("\n");
+  expect(codes.length).toBe(8);
+  await page.getByRole("button", { name: "I’ve saved my codes" }).click();
+  await expect(page.getByText(/8 recovery codes left/)).toBeVisible();
+  const device = await browser.newPage();
+  await device.goto(process.env.APP_URL || "http://127.0.0.1:4317");
+  await device.getByRole("button", { name: "Sign in", exact: true }).click();
+  await device.getByLabel("Email address").fill(email);
+  await device.getByLabel("Password", { exact: true }).fill(password);
+  await device.getByText("Use an authenticator or recovery code").click();
+  await device
+    .getByLabel("Authenticator or recovery code", { exact: true })
+    .fill(codes[0]);
+  await device.getByRole("button", { name: "Sign in", exact: true }).click();
+  await device.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(device.getByText(/7 recovery codes left/)).toBeVisible();
+  expect((await page.request.get("/api/workspace")).status()).toBe(401);
+  await device.close();
 });

@@ -1,10 +1,12 @@
 import { verifyFiles } from "./evidence.js";
 import { deliverMailbox, documentMail } from "./mailboxes.js";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import nodemailer from "nodemailer";
 import {
   decrypt,
+  mac,
   encrypt,
+  equal,
   link,
   log,
   one,
@@ -14,6 +16,28 @@ import {
   type DB,
   type Doc,
 } from "./db.js";
+type Outgoing = {
+  id: string;
+  doc: string;
+  email: string;
+  kind: string;
+  payload: string;
+  dedup: string | null;
+};
+function authenticate(job: Outgoing, grant?: string) {
+  return mac(
+    JSON.stringify([
+      "pactora:delivery:1",
+      job.id,
+      job.doc,
+      job.email,
+      job.kind,
+      job.payload,
+      job.dedup,
+      grant ?? null,
+    ]),
+  );
+}
 export async function enqueue(
   db: DB,
   id: string,
@@ -21,11 +45,28 @@ export async function enqueue(
   kind: string,
   text: string,
   dedup?: string,
+  authority?: string,
 ) {
   if (kind !== "Webhook" && !(await documentMail(db, id))) return;
+  const job = {
+    id: randomUUID(),
+    doc: id,
+    email,
+    kind,
+    payload: encrypt(text),
+    dedup: dedup ?? null,
+  };
   await db.query(
-    "insert into jobs(doc,email,kind,payload,dedup) values($1,$2,$3,$4,$5) on conflict do nothing",
-    [id, email, kind, encrypt(text), dedup],
+    "insert into jobs(id,doc,email,kind,payload,dedup,authority) values($1,$2,$3,$4,$5,$6,$7) on conflict do nothing",
+    [
+      job.id,
+      id,
+      email,
+      kind,
+      job.payload,
+      job.dedup,
+      authenticate(job, authority),
+    ],
   );
 }
 export async function notify(
@@ -56,6 +97,8 @@ export async function notify(
       link(nonce),
       "This link is personal. Do not forward it.",
     ].join("\n\n"),
+    undefined,
+    nonce,
   );
 }
 export async function webhook(db: DB, id: string, event: string) {
@@ -69,6 +112,7 @@ export async function webhook(db: DB, id: string, event: string) {
     );
 }
 async function sweep(db: DB) {
+  await db.query("delete from copy_grants where expires<now()");
   await db.query(`with eligible as (
  select d.id from docs d where d.erase_at<=now() and not d.hold and d.parent is null
  and d.status in ('Voided','Declined','Expired','Completed','Draft')
@@ -139,15 +183,69 @@ async function sweep(db: DB) {
     );
   }
 }
+// A job must still be authorised when a worker picks it up, including retries.
+async function authorised(
+  db: DB,
+  job: Outgoing & { authority: string | null },
+) {
+  if (!job.authority || !job.payload) return false;
+  let grant: string | undefined;
+  if (
+    [
+      "Reminder",
+      "Signature request",
+      "Review request",
+      "Verification code",
+    ].includes(job.kind)
+  ) {
+    const current = await one(
+      db,
+      `select r.nonce,case when r.valid>now() then r.otp end as otp
+ from decisions r join docs d on d.id=r.doc
+ where d.id=$1 and d.status in ('In review','In progress') and d.expires>now()
+ and r.at is null and r.attempts<6 and r.nonce is not null and d.draft->'parties'->r.idx->>'email'=$2`,
+      [job.doc, job.email],
+    );
+    grant = job.kind === "Verification code" ? current?.otp : current?.nonce;
+    if (!grant) return false;
+  } else if (
+    [
+      "Obligation due",
+      "Renewal window",
+      "Approved",
+      "Delegation requested",
+    ].includes(job.kind)
+  ) {
+    const member = await one(
+      db,
+      `select 1 from docs d join members m on m.org=d.org
+ where d.id=$1 and m.email=$2 and not m.suspended and
+ (case when $3::text='Obligation due' then exists(select 1 from tasks t where t.doc=d.id and t.assigned=m.email and 'task'||t.id::text=$4 and not t.done)
+ else m.id=d.owner end)`,
+      [job.doc, job.email, job.kind, job.dedup],
+    );
+    if (!member) return false;
+  } else if (job.kind !== "Completed copy" && job.kind !== "Webhook")
+    return false;
+  return equal(authenticate(job, grant), job.authority);
+}
 async function deliver() {
   const job = await tx((db) =>
-    one(
+    one<Outgoing & { authority: string | null }>(
       db,
       `update jobs set state='Sending',available=now()+interval '3 minutes', attempts=attempts+1 where id=(select id from jobs where state in ('Queued','Sending','Retry') and available<=now() order by available limit 1 for update skip locked) returning *`,
     ),
   );
   if (!job) return false;
   try {
+    if (!(await tx((db) => authorised(db, job)))) {
+      await tx((db) =>
+        db.query("update jobs set state='Cancelled',payload=null where id=$1", [
+          job.id,
+        ]),
+      );
+      return true;
+    }
     const text = decrypt(job.payload);
     if (job.kind === "Webhook") {
       const endpoint = new URL(process.env.WEBHOOK_URL || "");
@@ -186,6 +284,8 @@ async function deliver() {
         if (!copy?.final || !copy.proof)
           throw Error("Missing completed agreement");
         verifyFiles(copy);
+        if (!copy.draft.parties.some((p) => p.email === job.email))
+          throw Error("Unrecognised recipient");
       }
       const message = {
         to: job.email,

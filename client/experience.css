@@ -351,3 +351,65 @@
 .pact .draft-glimpse :is(h2, h3) {
   color: #182d29;
 }
+.pact .checked {
+  background: var(--tint);
+  color: var(--accent);
+  padding: 1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  border-radius: var(--radius);
+}
+.pact .checked > svg {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+.pact .checked h2 {
+  color: var(--accent);
+  margin-bottom: 0.25rem;
+}
+.pact .checked p {
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+.pact .hash-detail {
+  padding-block: 0.65rem;
+  border-block-end: 1px solid var(--line);
+}
+.pact .hash-detail summary svg {
+  display: inline-block;
+  margin-right: 0.35rem;
+}
+.pact input[type="file"]::file-selector-button {
+  margin-right: 0.65rem;
+  border-radius: 0.3rem;
+  border: 0;
+  color: var(--accent);
+  background: var(--tint);
+  padding: 0.25rem 0.75rem;
+  cursor: pointer;
+}
+.pact .paper .field.recipient-spot {
+  touch-action: auto;
+  cursor: pointer;
+  padding: 0;
+}
+.pact .paper .field.recipient-spot:focus-visible {
+  outline: 0.18rem solid var(--accent);
+  outline-offset: 0.1rem;
+}
+.pact .ceremony .top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.pact .ceremony .success > svg {
+  margin-inline: auto;
+}
+.pact .ceremony .success h1 {
+  margin-bottom: 1.2rem;
+}
+.pact .ceremony .success output {
+  display: block;
+  margin: 1rem auto;
+}

@@ -20,6 +20,24 @@ test("setup is single use under contention, invitations stay independent and acc
   delete process.env.ALLOW_MULTIPLE_WORKSPACES;
   const { init, pool, origin } = await import("../server/db.js");
   await init();
+  // Starting an identical build must not request exclusive locks on live agreement tables.
+  const reader = await pool.connect();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await reader.query("begin");
+    await reader.query("select id from docs limit 1");
+    const shortWait = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(Error("Identical startup blocked a live reader")),
+        2500,
+      );
+    });
+    await Promise.race([init(), shortWait]);
+  } finally {
+    clearTimeout(timer);
+    await reader.query("rollback");
+    reader.release();
+  }
   const { app } = await import("../server/app.js");
   const server = app.listen(0, "127.0.0.1");
   t.after(async () => {

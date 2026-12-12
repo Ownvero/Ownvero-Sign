@@ -148,5 +148,105 @@ test(
     await tick();
     assert.equal(inbox.length, 3);
     assert.match(inbox[2], /application\/pdf/);
+    const duplicate = await send("documents", {
+      draft: {
+        title: "Replacement",
+        body: "Check terms",
+        parties: [
+          {
+            name: "Morgan",
+            email: "morgan@example.org",
+            role: "signer",
+            otp: true,
+            order: 1,
+          },
+        ],
+      },
+    });
+    const request = "documents/" + duplicate.id;
+    await send(request + "/route", { revision: 1 });
+    const link = (await send(request)).links[0].url.split("/").at(-1);
+    await send("recipient/otp", { token: link });
+    await send(request + "/resend", {});
+    await tick();
+    assert.equal(
+      inbox.length,
+      4,
+      "suppress queued messages for replaced links and codes",
+    );
+    assert.equal(
+      (await send(request)).deliveries.filter(
+        (d: { state: string }) => d.state === "Cancelled",
+      ).length,
+      2,
+    );
+    await send(request + "/remind", {});
+    await pool.query("update decisions set attempts=6 where doc=$1", [
+      duplicate.id,
+    ]);
+    await tick();
+    assert.equal(inbox.length, 4, "lockout must invalidate waiting reminders");
+    await pool.query("update decisions set attempts=0 where doc=$1", [
+      duplicate.id,
+    ]);
+    await send(request + "/remind", {});
+    await send(request + "/void", {});
+    await tick();
+    assert.equal(inbox.length, 4, "voiding cancels queued recipient reminders");
+    const { enqueue } = await import("../server/jobs.js");
+    const { tx } = await import("../server/db.js");
+    const {
+      rows: [owner],
+    } = await pool.query(
+      "select m.email,m.id from members m join docs d on d.owner=m.id where d.id=$1",
+      [id],
+    );
+    await tx((db) =>
+      enqueue(db, id, owner.email, "Delegation requested", "Private proposal"),
+    );
+    await pool.query("update members set suspended=true where id=$1", [
+      owner.id,
+    ]);
+    await tick();
+    assert.equal(inbox.length, 4, "suspension cancels internal messages");
+    await pool.query("update members set suspended=false where id=$1", [
+      owner.id,
+    ]);
+    const {
+      rows: [task],
+    } = await pool.query(
+      "insert into tasks(doc,title,due,assigned,done) values($1,'Notice',current_date,$2,true) returning id",
+      [id, owner.email],
+    );
+    await tx((db) =>
+      enqueue(
+        db,
+        id,
+        owner.email,
+        "Obligation due",
+        "Private task",
+        "task" + task.id,
+      ),
+    );
+    await tick();
+    assert.equal(inbox.length, 4, "finished tasks cancel queued reminders");
+    await tx((db) =>
+      enqueue(db, id, owner.email, "Renewal window", "Private renewal"),
+    );
+    await pool.query(
+      "update jobs set kind='Completed copy',email='lee@example.org' where doc=$1 and kind='Renewal window'",
+      [id],
+    );
+    await tick();
+    assert.equal(
+      inbox.length,
+      4,
+      "altered delivery metadata invalidates queued contents",
+    );
+    await tx((db) =>
+      enqueue(db, id, owner.email, "Delegation requested", "Active owner"),
+    );
+    await tick();
+    assert.equal(inbox.length, 5, "legitimate messages still deliver");
   },
 );

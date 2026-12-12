@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
 import { browser, register, url } from "./http.js";
-import { pool } from "../server/db.js";
+import { pool, random, sha } from "../server/db.js";
 import { draftSchema, consent } from "../shared/model.js";
 test("isolate organisations and reject stale autosaves or anonymous reads", async () => {
   const a = await register(),
@@ -71,7 +71,13 @@ test("freeze, approve, send, sign concurrently, reject replay and renew without 
     { ...actions[0], digest: "0".repeat(64) },
     409,
   );
-  await Promise.all(actions.map((a: unknown) => browser()("recipient/act", a)));
+  const receipts = await Promise.all(
+    actions.map((a: unknown) => browser()("recipient/act", a)),
+  );
+  const tickets = receipts.filter((v) => v.download);
+  assert.equal(tickets.length, 1);
+  assert.equal(tickets[0].status, "Completed");
+  const ticket = tickets[0].download;
   await visitor("recipient/act", actions[0], 410);
   const final = await sender(path);
   assert.equal(final.status, "Completed");
@@ -82,6 +88,15 @@ test("freeze, approve, send, sign concurrently, reject replay and renew without 
   );
   const pdf = await sender(path + "/file/final");
   assert.equal(pdf.subarray(0, 4).toString(), "%PDF");
+  const received = await visitor("recipient/copy", { ticket });
+  assert.deepEqual(received, pdf);
+  await visitor("recipient/copy", { ticket }, 410);
+  const expired = random();
+  await pool.query(
+    "insert into copy_grants(doc,hashed,expires) values($1,$2,now()-interval '1 minute')",
+    [id, sha(expired)],
+  );
+  await visitor("recipient/copy", { ticket: expired }, 410);
   await sender(path + "/terms", { ...draft.terms, end: "2030-01-01" });
   assert.deepEqual(pdf, await sender(path + "/file/final"));
   assert.equal(
@@ -339,6 +354,27 @@ test("offline verifier checks the expected key, certificate, source and complete
     certificate: await sender(path + "/file/certificate"),
   };
   assert.equal(verifyPackage(proof, publicKey, files).id, id);
+  const { verifyExport } = await import("../client/check.js");
+  const bytes = {
+    source: Uint8Array.from(files.source).buffer,
+    final: Uint8Array.from(files.final).buffer,
+    certificate: Uint8Array.from(files.certificate).buffer,
+  };
+  const verified = await verifyExport(id, proof, publicKey, bytes);
+  assert.equal(verified.final, JSON.parse(proof.payload).final);
+  await assert.rejects(
+    verifyExport(id, proof, publicKey, { ...bytes, final: bytes.source }),
+  );
+  await assert.rejects(verifyExport(randomUUID(), proof, publicKey, bytes));
+  await assert.rejects(
+    verifyExport(
+      id,
+      { ...proof, payload: proof.payload + " " },
+      publicKey,
+      bytes,
+    ),
+  );
+  await assert.rejects(verifyExport(id, proof, "untrusted", bytes));
   assert.throws(() =>
     verifyPackage(proof, publicKey, {
       ...files,

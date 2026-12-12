@@ -193,7 +193,10 @@ export function Review({
                         {
                           draft.fields.filter((f) => f.party === p.i).length
                         }{" "}
-                        fields
+                        {draft.fields.filter((f) => f.party === p.i).length ===
+                        1
+                          ? "field"
+                          : "fields"}
                       </>
                     )}
                   </small>

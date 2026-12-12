@@ -13,6 +13,7 @@ import {
 import { saveFile } from "./download";
 
 type Access = {
+  member: string;
   sessions: { id: string; current: boolean; seen: string; expires: string }[];
   invites: { id: string; email: string; role: string; expires: string }[];
   keys: { id: string; scope: string; created: string }[];
@@ -35,7 +36,13 @@ export function Security({
     let active = true;
     void api<Access>("security")
       .then((v) => {
-        if (active) show(v);
+        if (!active) return;
+        if (v.member !== data.user.id) {
+          show(undefined);
+          say(
+            "This account changed in another window. Reload to see its access settings.",
+          );
+        } else show(v);
       })
       .catch(() => say("Unable to load sign-in details. Reload to try again."));
     return () => {

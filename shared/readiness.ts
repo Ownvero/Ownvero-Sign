@@ -52,6 +52,7 @@ export function issues(
 }
 
 type FocusItem = {
+  key: string;
   doc: string;
   title: string;
   kind: string;
@@ -69,7 +70,7 @@ type Item = {
 };
 export function priorities(
   documents: Item[],
-  tasks: Pick<Task, "doc" | "due" | "title" | "done">[],
+  tasks: Pick<Task, "id" | "doc" | "due" | "title" | "done">[],
   today: string,
 ) {
   const active: FocusItem[] = [];
@@ -80,6 +81,7 @@ export function priorities(
   for (const t of tasks)
     if (!t.done && t.due <= soon && names.has(t.doc))
       active.push({
+        key: "task:" + t.id,
         doc: t.doc,
         title: t.title,
         kind:
@@ -94,7 +96,15 @@ export function priorities(
       });
   for (const d of documents) {
     const add = (priority: number, kind: string, hint: string, due = "") =>
-      active.push({ doc: d.id, title: d.title, priority, kind, hint, due });
+      active.push({
+        key: d.id + ":" + kind,
+        doc: d.id,
+        title: d.title,
+        priority,
+        kind,
+        hint,
+        due,
+      });
     if (d.status === "Approved") add(1, "Ready to send", "Approval complete");
     if (d.status === "Draft") add(5, "Draft", "Resume editing");
     if (

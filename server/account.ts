@@ -12,6 +12,7 @@ export async function canSetup(db: DB) {
 export async function account(db: DB, u: User, current: string) {
   const owner = u.role === "owner";
   return {
+    member: u.id,
     sessions: await rows(
       db,
       "select public_id as id,hashed=$2 as current,seen,expires from sessions where member=$1 and expires>now() and seen>now()-interval '1 hour' order by seen desc",

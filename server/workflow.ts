@@ -394,7 +394,11 @@ export function workflow(app: Express) {
       const kind = z
         .enum(["source", "final", "certificate", "proof", "legacy"])
         .parse(req.params.kind);
-      if (kind === "legacy") {
+      if(d.final&&!d.proof){
+ const record=await one(db,"select manifest->'envelope'->>'evidence_sha256' as evidence from legacy_archive where doc=$1 and org=$2",[d.id,u.org])
+ check(record&&record.evidence===sha(d.certificate),'Archive integrity check failed',409)
+ }
+ if (kind === "legacy") {
         const archive = await one(
           db,
           "select manifest from legacy_archive where doc=$1 and org=$2",
@@ -414,7 +418,7 @@ export function workflow(app: Express) {
       const id = z.uuid().parse(req.params.id),
         d = await getDoc(db, u, id),
         action = req.params.action;
-      if (action === "route") await route(db, d, u.email, req.body);
+      check(!(d.final&&!d.proof),"Archives are read-only",409);if (action === "route") await route(db, d, u.email, req.body);
       else if (action === "send") {
         check(
           d.status === "Approved" && d.expires > new Date(),

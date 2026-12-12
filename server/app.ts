@@ -185,7 +185,7 @@ app.get(
       events: await rows(db, auditSQL + "where d.id=$1 order by e.seq desc", [
         id,
       ]),
-      links: req.get("authorization") ? [] : await links(db, d, u),
+      legacy: !!d.final&&!d.proof,links: req.get("authorization") ? [] : await links(db, d, u),
       deliveries: await rows(
         db,
         "select email,state,kind from jobs where doc=$1 order by created desc limit 30",

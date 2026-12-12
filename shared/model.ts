@@ -271,6 +271,7 @@ export type Dashboard = {
   members: User[];
 };
 export type RecordView = Summary & {
+ legacy:boolean;
   draft: Draft;
   events: Entry[];
   versions: { at: string; revision: number }[];

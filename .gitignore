@@ -11,3 +11,4 @@ output/
 test-results/
 playwright-report/
 .DS_Store
+/.pactora-local/

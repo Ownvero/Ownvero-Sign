@@ -8,6 +8,7 @@
   "node": ">=22.22"
  },
  "scripts": {
+  "local": "node scripts/start-local.mjs",
   "dev": "npm run build && npm start",
   "build": "tsc --noEmit && vite build && tsc -p tsconfig.server.json",
   "start": "node --env-file-if-exists=.env dist/server/index.js",

@@ -155,6 +155,7 @@ function packageFiles() {
     "client",
     "server",
     "shared",
+    "scripts/verify.ts",
     "assets",
     "public",
     "api",

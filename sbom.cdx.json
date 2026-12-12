@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:048d983e-6feb-4893-b0e6-ec0968f83ff3",
+  "serialNumber": "urn:uuid:e85fc4a5-4674-4b2b-9e8e-e240f25de363",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-12T04:34:45.199Z",
+    "timestamp": "2026-12-12T05:24:41.998Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -19,12 +19,12 @@
       }
     ],
     "component": {
-      "bom-ref": "pactora@2.0.0-alpha.1",
+      "bom-ref": "pactora@2.0.0-alpha.2",
       "type": "library",
       "name": "PACTORA",
-      "version": "2.0.0-alpha.1",
+      "version": "2.0.0-alpha.2",
       "scope": "required",
-      "purl": "pkg:npm/pactora@2.0.0-alpha.1",
+      "purl": "pkg:npm/pactora@2.0.0-alpha.2",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -16690,7 +16690,7 @@
   ],
   "dependencies": [
     {
-      "ref": "pactora@2.0.0-alpha.1",
+      "ref": "pactora@2.0.0-alpha.2",
       "dependsOn": [
         "@astryxdesign/core@0.7.23",
         "@astryxdesign/theme-stone@0.7.23",

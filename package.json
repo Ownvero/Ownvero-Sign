@@ -1,6 +1,6 @@
 {
  "name": "pactora",
- "version": "2.0.0-alpha.1",
+ "version": "2.0.0-alpha.2",
  "private": true,
  "license": "MIT",
  "type": "module",
@@ -8,7 +8,7 @@
   "node": ">=22.22"
  },
  "scripts": {
-  "local": "node scripts/start-local.mjs",
+  "local": "sh 'Start Pactora.command'",
   "dev": "npm run build && npm start",
   "build": "tsc --noEmit && vite build && tsc -p tsconfig.server.json",
   "start": "node --env-file-if-exists=.env dist/server/index.js",

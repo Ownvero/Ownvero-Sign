@@ -272,6 +272,7 @@ export type Dashboard = {
   members: User[];
 };
 export type RecordView = Summary & {
+  attachments: { index: number; label: string }[];
   delegation?: { id: string; name: string; email: string };
   legacy: boolean;
   formUrl?: string;

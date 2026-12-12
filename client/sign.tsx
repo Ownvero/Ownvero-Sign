@@ -27,7 +27,8 @@ function Draw({ save }: { save: (image: string) => void }) {
           const c = e.currentTarget;
           c.setPointerCapture(e.pointerId);
           writing.current = true;
-          const ctx = c.getContext("2d")!;
+          const ctx = c.getContext("2d");
+          if (!ctx) return;
           ctx.lineWidth = 3;
           ctx.lineCap = "round";
           ctx.strokeStyle = "#102c32";
@@ -40,7 +41,8 @@ function Draw({ save }: { save: (image: string) => void }) {
         onPointerMove={(e) => {
           if (!writing.current) return;
           const c = e.currentTarget,
-            ctx = c.getContext("2d")!;
+            ctx = c.getContext("2d");
+          if (!ctx) return;
           ctx.lineTo(
             (e.nativeEvent.offsetX * 640) / c.clientWidth,
             (e.nativeEvent.offsetY * 200) / c.clientHeight,
@@ -203,7 +205,8 @@ export function Signing({ token }: { token: string }) {
                 className="text"
                 onClick={() => {
                   const a = document.createElement("a");
-                  a.href = URL.createObjectURL(file!);
+                  if (!file) return;
+                  a.href = URL.createObjectURL(file);
                   a.download = "review.pdf";
                   a.click();
                   setTimeout(() => URL.revokeObjectURL(a.href), 2000);

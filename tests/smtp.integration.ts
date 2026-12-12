@@ -124,6 +124,26 @@ test(
       { token, otp, digest, consent, mark: "Lee", answers: {} },
       410,
     );
+    const stored = await pool.query("select final from docs where id=$1", [id]);
+    await pool.query("update docs set final=$2 where id=$1", [
+      id,
+      Buffer.from("replaced"),
+    ]);
+    await tick();
+    const sentAfterTamper = inbox.length;
+    await pool.query("update docs set final=$2 where id=$1", [
+      id,
+      stored.rows[0].final,
+    ]);
+    assert.equal(
+      sentAfterTamper,
+      2,
+      "altered final must never leave the outbox",
+    );
+    await pool.query(
+      "update jobs set available=now() where doc=$1 and kind='Completed copy'",
+      [id],
+    );
     await tick();
     assert.equal(inbox.length, 3);
     assert.match(inbox[2], /application\/pdf/);

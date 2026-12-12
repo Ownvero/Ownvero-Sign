@@ -1,0 +1,66 @@
+# Integration guide
+
+## Service API
+
+Create a service key as workspace owner in Settings. Store it in a secret manager. Requests use `Authorization: Bearer <key>` over HTTPS. The operator can revoke the owner's keys together. A read key can retrieve private agreement contents across that workspace. Draft scope adds creation. Neither scope can route, send, make a decision, read recipient links, administer users or retrieve attachments. Send JSON from a server. Browser writes must carry the installation origin and use application sessions for interactive actions.
+
+| Method and path | Returns | Scope |
+|---|---|---|
+| GET /health | Database reachability as JSON | Public |
+| GET /api/public-key | Ed25519 public key in the publicKey property, PEM encoded | Public |
+| GET /api/workspace?q=term | Matching documents, recent workspace events and tasks. Up to 150 events, query up to 150 characters | read |
+| GET /api/documents/{id} | Draft, status, fingerprints, versions, events and delivery history. Use ?revision=N to substitute historical draft content | read |
+| GET /api/documents/{id}/file/final | Completed PDF | read |
+| GET /api/documents/{id}/file/certificate | Audit certificate PDF | read |
+| GET /api/documents/{id}/file/proof | V2 signed JSON evidence | read |
+| POST /api/documents | Object with new document id | draft |
+
+Create with JSON containing `draft` and optional parent document UUID `parent`. See [shared schema](../shared/model.ts). Send a unique **Idempotency-Key** of 8 to 120 letters, digits, dots, underscores or hyphens. An identical retry with the same workspace and key returns the same id. Changed content returns 409. The key is optional. Missing keys cause new documents on retries.
+
+```json
+{
+  "draft": {
+    "title": "Studio agreement",
+    "body": "## Services\nDeliver the identity on {{date}}.",
+    "variables": {"date": "2030-01-15"},
+    "parties": [
+      {"name":"Sam Example","email":"sam@example.org","order":1,"role":"signer","otp":false}
+    ]
+  }
+}
+```
+
+Draft defaults include a 30-day lifetime on routing, no reminder, GBP and no fields. Requests are limited to 22 MB before stricter field and platform limits. JSON failures use an error string. Check 400 for input, 401 for authentication, 403 for scope, 404 for inaccessible or unavailable content, 409 for conflict or integrity problems, 413 for size and 429 for throttling. Retry only transient failures with backoff and a stable create key. Verify the resulting state after an interrupted response.
+
+## Verify an evidence export
+
+As an authorised member download Original, Signed PDF, Certificate and Evidence. Obtain the public key from a trusted administrator and authenticate its fingerprint separately before relying on any export. Downloading both evidence and its key from a compromised installation provides no independent trust. Store the public key as PEM. After building, the file checker runs offline with Node alone.
+
+```sh
+node dist/scripts/verify.js trusted-key.pem proof.json source.pdf final.pdf certificate.pdf
+```
+
+The checker rejects a different key, invalid signature, changed file, broken event sequence or completion pointing at another hash. It checks the events through completion. Subsequent tasks, terms and renewal events are outside this proof. Independently verify any embedded PDF signatures as described in [PDF.md](PDF.md).
+
+## Outbound webhooks
+
+The operator can set one HTTPS WEBHOOK_URL and a separate random WEBHOOK_SECRET of at least 32 characters. The endpoint receives events from **all** workspaces. It must be trusted for every tenant. Each sent or completed transition queues one notification with document UUID, event name and ISO time. The receiver must tolerate out-of-order notifications. A successful 2xx acknowledges receipt. A failure schedules a retry after 1, 2, 4, 8 and 16 minutes. A worker can reclaim an interrupted delivery after a three-minute lease.
+
+The POST body is the original UTF-8 JSON. Preserve the raw bytes. The headers are pactora-id (stable job UUID), pactora-time (Unix seconds per attempt) and pactora-signature (hex HMAC-SHA256 of the id, a dot, the time, a dot and the raw body). Reject unknown secrets, malformed values, invalid signatures and timestamps more than five minutes away. Compare in constant time before parsing. Keep the receiver clock synchronised.
+
+The [receiver helper](../scripts/webhook.ts) uses pg and Zod. Provision this table in the receiver's own database.
+
+```sql
+create table pactora_inbox (
+  delivery uuid primary key,
+  event jsonb not null,
+  received_at timestamptz not null default now(),
+  processed_at timestamptz
+);
+```
+
+Call `receiveWebhook(client, secret, request.headers, rawBody)` with the raw Buffer. Return 204 only after durable commit, including for an already accepted id. Process new inbox rows transactionally and make external actions idempotent. Keep delivery IDs across the retry and replay window. Tests used actual PostgreSQL persistence and a local HTTP transport fixture.
+
+## Embedded signing
+
+Set EMBED_ORIGIN to one trusted HTTPS origin with no trailing slash. Only /embed permits that frame ancestor. Keep the host free from third-party scripts and URL logging. An operator with access to an active personal link can replace the path / with /embed while preserving its fragment, resulting in `https://installation.example/embed#/sign/<credential>`. Use an iframe with a descriptive title and a no-referrer policy. The fragment carries personal signing authority. Never reuse it between people. The standard sign page, one-time use, access codes, expiry and consent checks still apply. No general-purpose API for minting signing links is exposed. Real external host behaviour needs validation.

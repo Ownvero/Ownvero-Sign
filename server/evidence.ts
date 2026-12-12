@@ -154,3 +154,5 @@ export async function verifyDecisions(
     );
   }
 }
+
+export const verificationKey = () => keys().publicKey;

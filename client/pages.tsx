@@ -9,7 +9,7 @@ export const imageFile = (file: File) =>
     r.onload = () => resolve(String(r.result));
     r.readAsDataURL(file);
   });
-export async function raster(blob: Blob, importing = false) {
+export async function raster(blob: Blob, importing = false, text?: string[]) {
   if (blob.size > 24000000) throw Error("Choose a PDF under 24 MB");
   const pdf = await import("pdfjs-dist");
   pdf.GlobalWorkerOptions.workerSrc = (
@@ -36,6 +36,16 @@ export async function raster(blob: Blob, importing = false) {
       canvas.height = viewport.height;
       await page.render({ canvas, viewport }).promise;
       pages.push(canvas.toDataURL("image/jpeg", 0.93));
+      if (text) {
+        const content = await page.getTextContent();
+        text.push(
+          content.items
+            .flatMap((item) => ("str" in item ? [item.str] : []))
+            .join(" ")
+            .replace(/\s+/g, " ")
+            .trim(),
+        );
+      }
       page.cleanup();
       canvas.width = 0;
     }
@@ -55,6 +65,11 @@ export async function docx(file: File) {
     strFromU8(raw),
     "application/xml",
   );
+  if (
+    xml.getElementsByTagName("parsererror").length ||
+    xml.documentElement.localName !== "document"
+  )
+    throw Error("This Word document could not be read.");
   return Array.from(xml.getElementsByTagNameNS("*", "p"))
     .map((p) =>
       Array.from(p.getElementsByTagNameNS("*", "t"))
@@ -73,14 +88,17 @@ export function Pages({
   ready?: (n: number) => void;
 }) {
   const [pages, set] = useState<string[]>([]),
+    [labels, setLabels] = useState<string[]>([]),
     [error, warn] = useState("");
   useEffect(() => {
     let active = true;
+    const text: string[] = [];
     if (file)
-      void raster(file)
+      void raster(file, false, text)
         .then((arr) => {
           if (active) {
             set(arr);
+            setLabels(text);
             ready?.(arr.length);
             warn("");
           }
@@ -106,6 +124,9 @@ export function Pages({
         pages.map((src, i) => (
           <figure key={String(i + 1)} className="paper">
             <img src={src} alt={"Page " + (i + 1) + " of " + pages.length} />
+            <p className="page-text">
+              {labels[i] || "Image page. Text is unavailable."}
+            </p>
             {overlay?.(i + 1)}
             <figcaption>
               {i + 1} / {pages.length}

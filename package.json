@@ -12,7 +12,7 @@
   "build": "tsc --noEmit && vite build && tsc -p tsconfig.server.json",
   "start": "node --env-file-if-exists=.env dist/server/index.js",
   "typecheck": "tsc --noEmit",
-  "lint": "biome lint client server shared tests scripts",
+  "lint": "biome lint client server shared tests scripts api",
   "test": "tsx --test tests/*.test.ts",
   "test:db": "tsx --test tests/*.integration.ts",
   "test:e2e": "playwright test",

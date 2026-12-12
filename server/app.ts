@@ -1,3 +1,6 @@
+import { intelligence } from "./intelligence.js";
+import { verificationKey } from "./evidence.js";
+import { resolve } from "node:path";
 import { oidc } from "./oidc.js";
 import { create, version } from "./drafts.js";
 import { distribution, formLink } from "./distribution.js";
@@ -38,6 +41,24 @@ app.use(
     },
     referrerPolicy: { policy: "no-referrer" },
   }),
+);
+const embed = process.env.EMBED_ORIGIN;
+if (embed) {
+  const allowed = new URL(embed);
+  if (allowed.origin !== embed || allowed.protocol !== "https:")
+    throw Error("EMBED_ORIGIN requires one HTTPS origin");
+  app.get("/embed", (_req, res) => {
+    res.removeHeader("X-Frame-Options");
+    const csp = String(res.getHeader("content-security-policy"));
+    res.set(
+      "content-security-policy",
+      csp.replace(/frame-ancestors [^;]+/, "frame-ancestors " + embed),
+    );
+    res.sendFile("index.html", { root: resolve("dist/web") });
+  });
+}
+app.get("/api/public-key", (_req, res) =>
+  res.json({ publicKey: verificationKey() }),
 );
 app.get("/health", async (_req, res) => {
   await pool.query("select 1 from spaces limit 1");
@@ -114,7 +135,18 @@ app.get(
 app.post(
   "/api/documents",
   member("edit", (db, u, req) =>
-    create(db, u, req.body, req.get("idempotency-key")),
+    create(
+      db,
+      u,
+      req.body,
+      z
+        .string()
+        .min(8)
+        .max(120)
+        .regex(/^[a-zA-Z0-9._-]+$/)
+        .optional()
+        .parse(req.get("idempotency-key")),
+    ),
   ),
 );
 app.get(
@@ -159,6 +191,14 @@ app.get(
               [id],
             )
           : undefined,
+      attachments:
+        d.final && d.proof
+          ? await rows(
+              db,
+              `select k::int as index,coalesce(nullif($2::jsonb->(k::int)->>'label',''),'Attachment '||(k::int+1)) as label from decisions cross join lateral jsonb_object_keys(answers) k where doc=$1 and $2::jsonb->(k::int)->>'type'='attachment'`,
+              [id, JSON.stringify(d.draft.fields)],
+            )
+          : [],
       legacy: !!d.final && !d.proof,
       links: req.get("authorization") ? [] : await links(db, d, u),
       deliveries: await rows(
@@ -193,6 +233,7 @@ app.post(
 );
 app.use("/api/public", limit(10));
 distribution(app);
+intelligence(app);
 workflow(app);
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });

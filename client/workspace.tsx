@@ -1,3 +1,5 @@
+import { AgreementCalendar } from "./calendar";
+import { noticeStart } from "../shared/calendar";
 import { LinkSSO } from "./oidc";
 import { Mailboxes } from "./mailboxes";
 import { useState, useEffect } from "react";
@@ -129,6 +131,7 @@ export function Workspace({
   const [query, set] = useState(""),
     [filter, apply] = useState("All statuses"),
     [found, list] = useState(documents),
+    [showCalendar, setCalendar] = useState(false),
     [calendar, month] = useState("");
   const { error, busy, run } = useAction();
   useEffect(() => {
@@ -164,10 +167,8 @@ export function Workspace({
     .map((d) => ({
       id: d.id,
       doc: d.id,
-      title: d.title + " · Notice deadline",
-      due: new Date(Date.parse(d.terms.end) - d.terms.notice * 86400000)
-        .toISOString()
-        .slice(0, 10),
+      title: `${d.title} · ${d.terms.notice ? "Notice deadline" : "Expiry"}`,
+      due: noticeStart(d.terms) || d.terms.end,
     }));
   const upcoming = [...due, ...tasks.filter((t) => !t.done)].sort((a, b) =>
     a.due.localeCompare(b.due),
@@ -381,7 +382,7 @@ export function Workspace({
                 ? (
                     times.reduce(
                       (n, d) =>
-                        n + Date.parse(d.completed!) - Date.parse(d.sent!),
+                        n + Date.parse(d.completed??"") - Date.parse(d.sent??""),
                       0,
                     ) /
                     times.length /
@@ -392,165 +393,189 @@ export function Workspace({
           </article>
         </section>
       )}
-      {home ? (
-        <header className="line">
-          <h2>{filter === "All statuses" ? "Recent documents" : filter}</h2>
+      {section === "Agreements" && (
+        <section className="tabs" aria-label="Agreement view">
           <button
             type="button"
-            className="text"
-            onClick={() => go("Documents")}
+            aria-pressed={!showCalendar}
+            onClick={() => setCalendar(false)}
           >
-            All documents <ArrowRight />
+            List
           </button>
-        </header>
-      ) : (
-        <section className="inline">
-          <Input
-            label="Search"
-            value={query}
-            placeholder="Title, text or terms"
-            onChange={(e) => set(e.target.value)}
-          />
-          {section === "Documents" && (
-            <Select
-              label="Status"
-              value={filter}
-              onChange={apply}
-              options={[
-                "All statuses",
-                "Draft",
-                "In review",
-                "Approved",
-                "In progress",
-                "Completed",
-                "Declined",
-                "Voided",
-                "Expired",
-              ]}
-            />
-          )}
-          {section === "Agreements" && (
-            <Input
-              label="Expiry month"
-              type="month"
-              value={calendar}
-              onChange={(e) => month(e.target.value)}
-            />
-          )}
           <button
             type="button"
-            className="secondary"
-            onClick={() => csv(shown)}
+            aria-pressed={showCalendar}
+            onClick={() => setCalendar(true)}
           >
-            <Download />
-            Export CSV
+            <CalendarDays /> Calendar
           </button>
-          {section === "Documents" && editable && (
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => {
-                const name = prompt("Save these filters as");
-                if (name)
-                  void run(async () => {
-                    await api("assets", {
-                      kind: "view",
-                      name,
-                      data: JSON.stringify({ query, filter }),
-                    });
-                    await refresh();
-                  });
-              }}
-            >
-              Save view
-            </button>
-          )}
         </section>
       )}
-      {section === "Documents" && (
-        <section className="flex">
-          {assets
-            .filter((a) => a.kind === "view")
-            .map((a) => (
+      {showCalendar ? (
+        <AgreementCalendar data={data} open={open} />
+      ) : (
+        <>
+          {home ? (
+            <header className="line">
+              <h2>{filter === "All statuses" ? "Recent documents" : filter}</h2>
+              <button
+                type="button"
+                className="text"
+                onClick={() => go("Documents")}
+              >
+                All documents <ArrowRight />
+              </button>
+            </header>
+          ) : (
+            <section className="inline">
+              <Input
+                label="Search"
+                value={query}
+                placeholder="Title, text or terms"
+                onChange={(e) => set(e.target.value)}
+              />
+              {section === "Documents" && (
+                <Select
+                  label="Status"
+                  value={filter}
+                  onChange={apply}
+                  options={[
+                    "All statuses",
+                    "Draft",
+                    "In review",
+                    "Approved",
+                    "In progress",
+                    "Completed",
+                    "Declined",
+                    "Voided",
+                    "Expired",
+                  ]}
+                />
+              )}
+              {section === "Agreements" && (
+                <Input
+                  label="Expiry month"
+                  type="month"
+                  value={calendar}
+                  onChange={(e) => month(e.target.value)}
+                />
+              )}
               <button
                 type="button"
                 className="secondary"
-                key={a.id}
-                onClick={() => {
-                  const v = JSON.parse(a.data);
-                  set(v.query);
-                  apply(v.filter);
-                }}
+                onClick={() => csv(shown)}
               >
-                {a.name}
+                <Download />
+                Export CSV
               </button>
-            ))}
-        </section>
-      )}
-      {error}
-      <section className="table">
-        {docs.length ? (
-          <>
-            <header>
-              <small>Document</small>
-              <small>Status</small>
-              <small>
-                {section === "Agreements" ? "End date" : "Last updated"}
-              </small>
-              <small>Owner</small>
-            </header>
-            {docs.map((d) => (
-              <button type="button" key={d.id} onClick={() => open(d.id)}>
-                <section>
-                  <FileText />
-                  <section>
-                    <b>{d.title}</b>
-                    {d.waiting.length > 0 && (
-                      <small>Waiting for {d.waiting.join(", ")}</small>
-                    )}
-                  </section>
-                </section>
-                <StatusLabel value={d.status} />
-                <small>
-                  {date(section === "Agreements" ? d.terms.end : d.updated)}
-                </small>
-                <small>{d.owner}</small>
-                <ChevronRight />
-              </button>
-            ))}
-          </>
-        ) : (
-          <Empty>
-            {home && !documents.length
-              ? "Your first document will appear here."
-              : "No matching documents"}
-          </Empty>
-        )}
-      </section>
-      {(home || section === "Agreements") && (
-        <section>
-          <header className="line">
-            <h2>Upcoming deadlines</h2>
-            <CalendarDays />
-          </header>
-          {upcoming.length ? (
-            upcoming.map((t) => (
-              <button
-                type="button"
-                key={t.id}
-                className="row"
-                onClick={() => open(t.doc)}
-              >
-                <Clock3 />
-                {t.title}
-                <time>{date(t.due)}</time>
-              </button>
-            ))
-          ) : (
-            <p>No open obligations or notice periods</p>
+              {section === "Documents" && editable && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    const name = prompt("Save these filters as");
+                    if (name)
+                      void run(async () => {
+                        await api("assets", {
+                          kind: "view",
+                          name,
+                          data: JSON.stringify({ query, filter }),
+                        });
+                        await refresh();
+                      });
+                  }}
+                >
+                  Save view
+                </button>
+              )}
+            </section>
           )}
-        </section>
+          {section === "Documents" && (
+            <section className="flex">
+              {assets
+                .filter((a) => a.kind === "view")
+                .map((a) => (
+                  <button
+                    type="button"
+                    className="secondary"
+                    key={a.id}
+                    onClick={() => {
+                      const v = JSON.parse(a.data);
+                      set(v.query);
+                      apply(v.filter);
+                    }}
+                  >
+                    {a.name}
+                  </button>
+                ))}
+            </section>
+          )}
+          {error}
+          <section className="table">
+            {docs.length ? (
+              <>
+                <header>
+                  <small>Document</small>
+                  <small>Status</small>
+                  <small>
+                    {section === "Agreements" ? "End date" : "Last updated"}
+                  </small>
+                  <small>Owner</small>
+                </header>
+                {docs.map((d) => (
+                  <button type="button" key={d.id} onClick={() => open(d.id)}>
+                    <section>
+                      <FileText />
+                      <section>
+                        <b>{d.title}</b>
+                        {d.waiting.length > 0 && (
+                          <small>Waiting for {d.waiting.join(", ")}</small>
+                        )}
+                      </section>
+                    </section>
+                    <StatusLabel value={d.status} />
+                    <small>
+                      {date(section === "Agreements" ? d.terms.end : d.updated)}
+                    </small>
+                    <small>{d.owner}</small>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </>
+            ) : (
+              <Empty>
+                {home && !documents.length
+                  ? "Your first document will appear here."
+                  : "No matching documents"}
+              </Empty>
+            )}
+          </section>
+          {(home || section === "Agreements") && (
+            <section>
+              <header className="line">
+                <h2>Upcoming deadlines</h2>
+                <CalendarDays />
+              </header>
+              {upcoming.length ? (
+                upcoming.map((t) => (
+                  <button
+                    type="button"
+                    key={t.id}
+                    className="row"
+                    onClick={() => open(t.doc)}
+                  >
+                    <Clock3 />
+                    {t.title}
+                    <time>{date(t.due)}</time>
+                  </button>
+                ))
+              ) : (
+                <p>No open obligations or notice periods</p>
+              )}
+            </section>
+          )}
+        </>
       )}
     </VStack>
   );

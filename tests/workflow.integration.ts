@@ -24,7 +24,7 @@ function browser() {
       method: data ? "POST" : "GET",
       headers: {
         "content-type": "application/json",
-        origin: process.env.APP_URL!,
+        origin: process.env.APP_URL || "",
         cookie,
       },
       body: data ? JSON.stringify(data) : undefined,
@@ -76,7 +76,7 @@ const party = (name: string, role = "signer") => ({
   role,
   otp: false,
 });
-const fromLink = (s: string) => s.split("/").at(-1)!;
+const fromLink = (s: string) => s.split("/").at(-1) ?? "";
 test("freeze, approve, send, sign concurrently, reject replay and renew without changing PDF", async () => {
   const sender = await register(),
     visitor = browser();
@@ -194,6 +194,22 @@ test("bulk signing creates distinct envelopes exactly once and supports a revoca
   const { ids } = await a(path + "/batch", batch);
   assert.equal(new Set(ids).size, 2);
   assert.deepEqual((await a(path + "/batch", batch)).ids, ids);
+  await a(
+    path + "/batch",
+    { ...batch, recipients: batch.recipients.slice(0, 1) },
+    409,
+  );
+  await a(
+    path + "/batch",
+    {
+      ...batch,
+      recipients: [
+        ...batch.recipients,
+        { name: "Other", email: "other@example.org" },
+      ],
+    },
+    409,
+  );
   assert.equal((await a("workspace")).documents.length, 3);
   const { token } = await a(path + "/form", { revision: 1 });
   const r = await browser()("public/start", {
@@ -345,5 +361,148 @@ test("a delegate gets a fresh request only with all required approvals and origi
     path + "/accept-delegate",
     { request: proposal.delegation.id },
     409,
+  );
+});
+test("offline verifier checks the expected key, certificate, source and completed bytes", async () => {
+  const sender = await register();
+  const { id } = await sender("documents", {
+    draft: { title: "Evidence", body: "Reviewed", parties: [party("kai")] },
+  });
+  const path = "documents/" + id;
+  await sender(path + "/route", { revision: 1 });
+  const doc = await sender(path);
+  await browser()("recipient/act", {
+    digest: doc.digest,
+    consent,
+    token: fromLink(doc.links[0].url),
+    mark: "Kai",
+    answers: {},
+  });
+  const { verifyPackage } = await import("../scripts/verify.js");
+  const proof = await sender(path + "/file/proof"),
+    publicKey = (await sender("public-key")).publicKey;
+  const files = {
+    source: await sender(path + "/file/source"),
+    final: await sender(path + "/file/final"),
+    certificate: await sender(path + "/file/certificate"),
+  };
+  assert.equal(verifyPackage(proof, publicKey, files).id, id);
+  assert.throws(() =>
+    verifyPackage(proof, publicKey, {
+      ...files,
+      final: Buffer.concat([files.final, Buffer.from("!")]),
+    }),
+  );
+  assert.throws(() => verifyPackage(proof, "unknown", files));
+});
+test("field values must belong to the active recipient, attachments are recoverable and tenant isolated", async () => {
+  const sender = await register(),
+    other = await register(),
+    signer = browser();
+  const field = {
+    type: "checkbox",
+    page: 1,
+    x: 0.12,
+    y: 0.5,
+    w: 0.2,
+    h: 0.06,
+    party: 0,
+    label: "Confirmed",
+    options: "",
+    required: true,
+    when: -1,
+  };
+  const draft = {
+    title: "Service schedule",
+    body: "Supplier must deliver by 2030-01-23.",
+    parties: [party("kia")],
+    fields: [
+      field,
+      { ...field, y: 0.6, label: "Reference", type: "attachment", when: 0 },
+    ],
+  };
+  const { id } = await sender("documents", { draft }),
+    path = "documents/" + id;
+  await sender(path + "/route", { revision: 1 });
+  const record = await sender(path);
+  const token = fromLink(record.links[0].url);
+  const accept = { token, mark: "Kia", consent, digest: record.digest };
+  await signer("recipient/act", { ...accept, answers: { 0: "true" } }, 400);
+  const { default: sharp } = await import("sharp");
+  const file = await sharp({
+    create: { width: 128, height: 40, channels: 3, background: "#143020" },
+  })
+    .png()
+    .toBuffer();
+  const answers = {
+    0: "true",
+    1: "data:image/png;base64," + file.toString("base64"),
+  };
+  await signer(
+    "recipient/act",
+    { ...accept, answers: { ...answers, 2: "unassigned" } },
+    400,
+  );
+  await signer("recipient/act", { ...accept, answers });
+  assert.equal((await sender(path)).attachments[0].label, "Reference");
+  assert.deepEqual(await sender(path + "/attachment/1"), file);
+  await other(path + "/attachment/1", undefined, 404);
+  const review = await sender("intelligence/" + id, { mode: "review" });
+  assert.equal(review.candidates[0].due, "2030-01-23");
+  await other("intelligence/" + id, { mode: "review" }, 404);
+});
+test("signed webhook retries reach a durable inbox once, even when acknowledgement is lost", async (t) => {
+  const { receiveWebhook } = await import("../scripts/webhook.js");
+  const { tick } = await import("../server/jobs.js");
+  const sender = await register();
+  const { id } = await sender("documents", {
+    draft: { title: "Consulting", body: "Review", parties: [party("lea")] },
+  });
+  const secret = randomUUID(),
+    target = "https://sink.example.org/delivery";
+  const client = await pool.connect();
+  t.after(() => client.release());
+  await client.query(
+    "create temporary table pactora_inbox(delivery uuid primary key,event jsonb not null)",
+  );
+  const original = global.fetch,
+    priorUrl = process.env.WEBHOOK_URL,
+    priorSecret = process.env.WEBHOOK_SECRET;
+  t.after(() => {
+    global.fetch = original;
+    if (priorUrl) process.env.WEBHOOK_URL = priorUrl;
+    else delete process.env.WEBHOOK_URL;
+    if (priorSecret) process.env.WEBHOOK_SECRET = priorSecret;
+    else delete process.env.WEBHOOK_SECRET;
+  });
+  process.env.WEBHOOK_URL = target;
+  process.env.WEBHOOK_SECRET = secret;
+  const receipts: boolean[] = [];
+  global.fetch = async (url, options) => {
+    if (String(url) !== target) {
+      assert.ok(String(url).startsWith("http://127.0.0.1:"));
+      return original(url, options);
+    }
+    const result = await receiveWebhook(
+      client,
+      secret,
+      Object.fromEntries(new Headers(options?.headers)),
+      Buffer.from(String(options?.body)),
+    );
+    receipts.push(result.received);
+    return new Response(null, { status: result.received ? 503 : 204 });
+  };
+  await sender("documents/" + id + "/route", { revision: 1 });
+  await tick();
+  await pool.query("update jobs set available=now() where doc=$1", [id]);
+  await tick();
+  assert.deepEqual(receipts, [true, false]);
+  const inbox = await client.query("select event from pactora_inbox");
+  assert.equal(inbox.rowCount, 1);
+  assert.equal(inbox.rows[0].event.id, id);
+  assert.equal(inbox.rows[0].event.event, "sent");
+  assert.equal(
+    (await sender("documents/" + id)).deliveries[0].state,
+    "Delivered",
   );
 });

@@ -125,13 +125,17 @@ export async function route(db: DB, d: Doc, actor: string, body: unknown) {
   } else await send(db, d, actor);
 }
 async function finalise(db: DB, d: Doc, all: Decision[], chain: string) {
-  const participants = all.map((r) => ({
-    ...d.draft.parties[r.idx],
-    at: r.at!.toISOString(),
-    mark: r.mark,
-  }));
+  const participants = all.map((r) => {
+    check(r.at, "Missing decision", 409);
+    return {
+      ...d.draft.parties[r.idx],
+      at: r.at.toISOString(),
+      mark: r.mark,
+    };
+  });
   const fields = d.draft.fields.flatMap((f, i) => {
-    const r = all.find((r) => r.idx === f.party)!;
+    const r = all.find((r) => r.idx === f.party);
+    check(r, "Missing recipient", 409);
     if (f.when >= 0 && r.answers[f.when] !== "true") return [];
     const value = f.type === "signature" ? r.mark : r.answers[i];
     return value
@@ -439,6 +443,30 @@ export function workflow(app: Express) {
       return res.status(403).json({ error: "Invalid or expired code" });
     respond(res, data);
   });
+  app.get(
+    "/api/documents/:id/attachment/:index",
+    member("read", async (db, u, req) => {
+      const d = await getDoc(db, u, z.uuid().parse(req.params.id));
+      verifyFiles(d);
+      const i = z.coerce.number().int().min(0).parse(req.params.index),
+        field = d.draft.fields[i];
+      check(
+        d.proof && field?.type === "attachment",
+        "Attachment unavailable",
+        404,
+      );
+      const all = await decisions(db, d.id);
+      await verifyDecisions(db, d, all);
+      const data = all.find((r) => r.idx === field.party)?.answers[i];
+      check(data, "Attachment unavailable", 404);
+      const ext = data.startsWith("data:image/png") ? "png" : "jpeg";
+      return {
+        bytes: Buffer.from(data.split(",")[1], "base64"),
+        filename: "attachment-" + i + "." + ext,
+        mime: "image/" + ext,
+      };
+    }),
+  );
   app.get(
     "/api/documents/:id/file/:kind",
     member("read", async (db, u, req) => {

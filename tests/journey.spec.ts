@@ -16,7 +16,7 @@ test("owner creates, requests approval and sends, separate browsers review and s
   await page.getByRole("button", { name: "Set up workspace" }).click();
   await page.getByLabel("Full name").fill("Rowan Ellis");
   await page.getByLabel("Workspace name").fill("Haven Studio");
-  await page.getByLabel("Setup key").fill(process.env.SETUP_KEY!);
+  await page.getByLabel("Setup key").fill(process.env.SETUP_KEY || "");
   await page.getByLabel("Email address").fill(randomUUID() + "@example.org");
   await page.getByLabel("Password", { exact: true }).fill(randomUUID());
   await page.getByRole("button", { name: "Create workspace" }).click();
@@ -64,12 +64,16 @@ test("owner creates, requests approval and sends, separate browsers review and s
     const person = await browser.newPage({
       viewport: { width: reviewer ? 1024 : 390, height: reviewer ? 800 : 844 },
     });
-    await person.goto(url!);
+    if (!url) throw Error("Missing personal link");
+    await person.goto(url);
     await person
       .getByLabel("Your full name")
       .fill(reviewer ? "Alex Cole" : "Jamie Reed");
     await person.getByRole("checkbox").check();
     await expect(person.locator(".paper img").first()).toBeVisible();
+    await expect(person.locator(".paper").first()).toContainText(
+      "Project scope",
+    );
     await person.screenshot({
       path: out + (reviewer ? "approval" : "signing-mobile") + ".png",
       fullPage: true,
@@ -129,5 +133,136 @@ test("owner creates, requests approval and sends, separate browsers review and s
     await page.getByRole("link", { name, exact: true }).click();
     await page.getByRole("heading", { name, exact: true }).waitFor();
     await shot(name.toLowerCase());
+    if (name === "Agreements") {
+      await page.getByRole("button", { name: "Calendar", exact: true }).click();
+      await page
+        .getByLabel("Jump to a month with events")
+        .selectOption("2030-11");
+      await page
+        .getByRole("button", { name: /15 Nov 2030, 1 event, Notice deadline/ })
+        .click();
+      const download = page.waitForEvent("download");
+      await page.getByRole("button", { name: /Export month/ }).click();
+      const file = await download;
+      expect(file.suggestedFilename()).toBe("pactora-2030-11.ics");
+      const { readFile } = await import("node:fs/promises");
+      expect(await readFile(await file.path(), "utf8")).toContain(
+        "DTSTART;VALUE=DATE:20301115",
+      );
+      await page.screenshot({
+        path: out + "calendar.png",
+        fullPage: true,
+        animations: "disabled",
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({
+        path: out + "calendar-mobile.png",
+        fullPage: true,
+        animations: "disabled",
+      });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(390);
+      await page.setViewportSize({ width: 1440, height: 960 });
+    }
   }
+});
+
+test("import PDF pages and DOCX text, rotate, reorder, save and recover a previous revision", async ({
+  page,
+}) => {
+  const { PDFDocument } = await import("pdf-lib");
+  const { strToU8, zipSync } = await import("fflate");
+  const pdf = await PDFDocument.create();
+  pdf.addPage([400, 500]).drawText("First page", { x: 24, y: 325 });
+  pdf.addPage([500, 400]).drawText("Second page", { x: 24, y: 245 });
+  const docx = zipSync({
+    "word/document.xml": strToU8(
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Final appendix</w:t></w:r></w:p></w:body></w:document>',
+    ),
+  });
+  const result = await page.request.post("/api/setup", {
+    headers: { origin: process.env.APP_URL || "" },
+    data: {
+      workspace: "Paper Studio",
+      key: process.env.SETUP_KEY,
+      email: randomUUID() + "@example.org",
+      name: "Olivia Rowe",
+      password: randomUUID(),
+    },
+  });
+  expect(result.ok()).toBeTruthy();
+  await page.goto("/");
+  await page.getByRole("button", { name: "New document" }).click();
+  const content = page.getByLabel("Document content");
+  await page.getByLabel("Import files").setInputFiles([
+    {
+      name: "Brief.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from(await pdf.save()),
+    },
+    {
+      name: "Appendix.docx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: Buffer.from(docx),
+    },
+  ]);
+  await expect(content).toHaveValue(/Final appendix/);
+  await page.getByTitle("Move down").first().click();
+  await expect(content).toHaveValue(/^\[page:1\]/);
+  await page.getByTitle("Rotate page").first().click();
+  await expect(page.locator(".paper img")).toHaveCount(3);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(content).toHaveValue(/Final appendix/);
+  await content.fill("New revision");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByTitle("Version history").click();
+  await page.locator("dialog select").selectOption({ index: 1 });
+  await expect(page.locator("dialog pre").first()).toContainText(
+    "Final appendix",
+  );
+  await page.getByRole("button", { name: "Restore as draft" }).click();
+  await expect(content).toHaveValue(/Final appendix/);
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "output/playwright/studio-mobile.png" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+});
+
+test("title variables and keyboard block arrangement survive refresh", async ({
+  page,
+}) => {
+  const res = await page.request.post("/api/setup", {
+    headers: { origin: process.env.APP_URL || "" },
+    data: {
+      workspace: "Content Studio",
+      key: process.env.SETUP_KEY,
+      email: randomUUID() + "@example.org",
+      name: "Morgan Reid",
+      password: randomUUID(),
+    },
+  });
+  expect(res.ok()).toBeTruthy();
+  await page.goto("/");
+  await page.getByRole("button", { name: "New document" }).click();
+  await page.getByLabel("Document title").fill("Services for {{buyer}}");
+  await page
+    .getByLabel("Document content")
+    .fill("## Scope" + "\n\n" + "Delivery" + "\n\n" + "Review");
+  await page.getByLabel("buyer", { exact: true }).fill("Haven");
+  await page.getByText("Arrange content", { exact: true }).click();
+  await page.getByRole("button", { name: "Move block 3 up" }).click();
+  await expect(page.getByLabel("Document content")).toHaveValue(
+    "## Scope\n\nReview\n\nDelivery",
+  );
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("buyer", { exact: true })).toHaveValue("Haven");
+  await expect(page.locator(".paper").first()).toContainText(
+    "Services for Haven",
+  );
 });

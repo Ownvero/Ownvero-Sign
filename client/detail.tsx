@@ -1,3 +1,4 @@
+import { Intelligence } from "./intelligence";
 import { useEffect, useState } from "react";
 import { VStack } from "@astryxdesign/core/Stack";
 import {
@@ -104,10 +105,6 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
   const related = data.documents.filter(
     (other) => other.parent === d.id || d.parent === other.id,
   );
-  const suggestions = d.draft.body
-    .split("\n")
-    .filter((row) => /\d{4}-\d\d-\d\d/.test(row))
-    .slice(0, 12);
   const archive = d.legacy;
   return (
     <VStack gap={5}>
@@ -284,6 +281,16 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                 </section>
               </>
             )}
+            {d.attachments.map((a) => (
+              <a
+                key={a.index}
+                className="text"
+                href={"/api/" + path + "attachment/" + a.index}
+              >
+                <Download />
+                {a.label}
+              </a>
+            ))}
             {editable && !archive && (
               <section className="flex">
                 <button
@@ -394,6 +401,7 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
             )}
             {!archive && (
               <>
+                <Intelligence doc={d} refresh={refresh} />
                 <h2>Obligations</h2>
                 {data.tasks
                   .filter((t) => t.doc === d.id)
@@ -437,29 +445,6 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                         </button>
                       </form>
                     </details>
-                    {suggestions.length > 0 && (
-                      <details>
-                        <summary>Review detected dates</summary>
-                        {suggestions.map((s, i) => (
-                          <article className="recipient" key={s + String(i)}>
-                            <p>{s}</p>
-                            <button
-                              type="button"
-                              className="text"
-                              onClick={() =>
-                                act("task", {
-                                  title: s.slice(0, 200),
-                                  due: s.match(/\d{4}-\d\d-\d\d/)?.[0],
-                                  assigned: data.user.email,
-                                })
-                              }
-                            >
-                              Accept as my obligation
-                            </button>
-                          </article>
-                        ))}
-                      </details>
-                    )}
                     <Input
                       label="Internal comment"
                       value={text}

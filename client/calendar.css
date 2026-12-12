@@ -1,0 +1,127 @@
+.pact .agreementCalendar header h2 {
+  margin-inline-end: auto;
+}
+.pact .agreementCalendar select {
+  width: auto;
+  max-width: 100%;
+  min-height: 2.5rem;
+  font-size: 0.875rem;
+}
+.pact .agreementCalendar table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+}
+.agreementCalendar th,
+.agreementCalendar td {
+  border: 1px solid var(--line);
+  text-align: left;
+  padding: 0;
+  vertical-align: top;
+}
+.agreementCalendar th {
+  padding: 0.5rem;
+  font-size: 0.8125rem;
+  background: var(--rail);
+  color: var(--muted);
+  font-weight: 550;
+}
+.agreementCalendar td {
+  height: 5.375rem;
+}
+.agreementCalendar td:empty {
+  background: var(--rail);
+}
+.pact .agreementCalendar td button {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  padding: 0 0.5rem 0.35rem;
+  background: var(--tint);
+  color: var(--accent);
+}
+.pact .agreementCalendar td button:is(:hover, [aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 0.125rem var(--accent);
+}
+.pact .agreementCalendar td button:focus-visible {
+  z-index: 1;
+}
+.pact .agreementCalendar td time {
+  display: inline-block;
+  margin: 0.375rem 0 0.25rem;
+  font-weight: 550;
+  width: 1.625rem;
+  line-height: 1.625rem;
+  text-align: center;
+  border-radius: 50%;
+  color: inherit;
+}
+.pact .agreementCalendar td > time {
+  margin-inline-start: 0.5rem;
+}
+.pact .agreementCalendar td time[aria-current] {
+  background: var(--accent);
+  color: var(--base);
+}
+.agreementCalendar td strong {
+  float: right;
+  font-size: 0.75rem;
+  margin-top: 0.625rem;
+}
+.agreementCalendar td :is(span, small) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.8125rem;
+}
+.agreementCalendar td span {
+  font-weight: 600;
+}
+.pact .agreementCalendar td small {
+  color: var(--ink);
+}
+.pact .agreementCalendar .row time {
+  flex-basis: 6rem;
+}
+.agreementCalendar .row b {
+  flex-basis: 8rem;
+}
+.agreementCalendar .row span {
+  flex: 1 1 10rem;
+}
+@media (max-width: 60rem) {
+  .agreementCalendar th,
+  .agreementCalendar td {
+    text-align: center;
+  }
+  .agreementCalendar th {
+    padding: 0.5rem 0;
+  }
+  .agreementCalendar td {
+    height: 3.875rem;
+  }
+  .pact .agreementCalendar td button {
+    padding: 0;
+    text-align: center;
+  }
+  .pact .agreementCalendar td > time {
+    margin-inline-start: 0;
+  }
+  .agreementCalendar td strong {
+    display: block;
+    float: none;
+    margin: 0;
+  }
+  .agreementCalendar td :is(span, small) {
+    display: none;
+  }
+  .agreementCalendar .row b {
+    flex: 1;
+  }
+  .agreementCalendar .row span {
+    flex-basis: 100%;
+  }
+}

@@ -1,3 +1,4 @@
+import { verifyFiles } from "./evidence.js";
 import { deliverMailbox, documentMail } from "./mailboxes.js";
 import { createHmac } from "node:crypto";
 import nodemailer from "nodemailer";
@@ -149,7 +150,7 @@ async function deliver() {
   try {
     const text = decrypt(job.payload);
     if (job.kind === "Webhook") {
-      const endpoint = new URL(process.env.WEBHOOK_URL!);
+      const endpoint = new URL(process.env.WEBHOOK_URL || "");
       if (endpoint.protocol !== "https:" || !process.env.WEBHOOK_SECRET)
         throw Error();
       const timestamp = String(Math.floor(Date.now() / 1000));
@@ -176,11 +177,16 @@ async function deliver() {
           ? await tx((db) =>
               one<Doc>(
                 db,
-                "select final from docs where id=$1 and status='Completed'",
+                "select * from docs where id=$1 and status='Completed'",
                 [job.doc],
               ),
             )
           : null;
+      if (job.kind === "Completed copy") {
+        if (!copy?.final || !copy.proof)
+          throw Error("Missing completed agreement");
+        verifyFiles(copy);
+      }
       const message = {
         to: job.email,
 
@@ -192,8 +198,8 @@ async function deliver() {
           : [],
       };
       if (!(await deliverMailbox(job.doc, message))) {
-        if (!smtp) throw Error("Mail unavailable");
-        const mail = nodemailer.createTransport(process.env.SMTP_URL!, {
+        if (!smtp || !process.env.SMTP_URL) throw Error("Mail unavailable");
+        const mail = nodemailer.createTransport(process.env.SMTP_URL, {
           disableFileAccess: true,
           disableUrlAccess: true,
         });

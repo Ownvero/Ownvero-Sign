@@ -11,6 +11,7 @@ import {
   one,
   origin,
   random,
+  sha,
   tx,
   type DB,
 } from "./db.js";
@@ -105,6 +106,25 @@ export function distribution(app: Express) {
           "Remove duplicate recipients",
           400,
         );
+        // getDoc locked this parent, serialising concurrent retries in this transaction.
+        const batchKey = "batch:" + id + ":" + body.key;
+        const digest = sha(JSON.stringify([d.revision, body.recipients]));
+        const seen = await one(
+          db,
+          "select hash from requests where org=$1 and key=$2",
+          [u.org, batchKey],
+        );
+        if (seen)
+          check(
+            seen.hash === digest,
+            "Batch key already used with a different request",
+            409,
+          );
+        else
+          await db.query(
+            "insert into requests(org,key,hash,doc) values($1,$2,$3,$4)",
+            [u.org, batchKey, digest, id],
+          );
         const ids: string[] = [];
         for (const [i, recipient] of body.recipients.entries())
           ids.push(

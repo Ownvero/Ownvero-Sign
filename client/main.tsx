@@ -230,8 +230,15 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    if (section !== "sign" && section !== "form") void refresh();
+    if (
+      location.pathname !== "/embed" &&
+      section !== "sign" &&
+      section !== "form"
+    )
+      void refresh();
   }, [refresh, section]);
+  if (location.pathname === "/embed" && section !== "sign")
+    return <p>Open a valid signing link.</p>;
   const open = (key: string) => go("document/" + key);
   const start = (draft: unknown, parent?: string) =>
     void run(async () => {
@@ -454,4 +461,5 @@ function App() {
     </Theme>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const root = document.getElementById("root");
+if (root) createRoot(root).render(<App />);

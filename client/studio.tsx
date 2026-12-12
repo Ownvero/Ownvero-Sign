@@ -1,3 +1,4 @@
+import { Arrange } from "./arrange";
 import { Distribution } from "./distribution";
 import {
   useEffectEvent,
@@ -74,7 +75,8 @@ async function rotate(src: string) {
   const c = document.createElement("canvas");
   c.width = img.height;
   c.height = img.width;
-  const ctx = c.getContext("2d")!;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw Error("Canvas unavailable");
   ctx.translate(c.width, 0);
   ctx.rotate(Math.PI / 2);
   ctx.drawImage(img, 0, 0);
@@ -243,8 +245,9 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
     updateField(i, { x: bound(x, 1 - f.w), y: bound(y, 1 - f.h) }, track);
   }
   function drag(e: PointerEvent<HTMLButtonElement>, i: number) {
-    const node = e.currentTarget,
-      box = node.parentElement!.getBoundingClientRect(),
+    const node = e.currentTarget;
+    if (!node.parentElement) return;
+    const box = node.parentElement.getBoundingClientRect(),
       src = d.fields[i],
       a = e.clientX,
       b = e.clientY;
@@ -291,9 +294,7 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
     approval = parties.some((p) => p.role === "approver");
   const vars = Array.from(
     new Set(
-      [...d.title, d.body, d.header, d.footer]
-        .join(" ")
-        .matchAll(/{{#?(\w+)}}/g),
+      [d.title, d.body, d.header, d.footer].join(" ").matchAll(/{{#?(\w+)}}/g),
     ),
   ).map((x) => x[1]);
   const lines = d.body.split("\n"),
@@ -498,6 +499,7 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                   PDF pages import as images. Word imports paragraph text only.
                   Review the preview before sending.
                 </small>
+                <Arrange body={d.body} onChange={(body) => change({ body })} />
                 {importedPages.map(({ i, id }, n) => (
                   <section className="flex" key={i}>
                     <b>PDF page {n + 1}</b>

@@ -1,3 +1,4 @@
+import { oidc } from "./oidc.js";
 import { create, version } from "./drafts.js";
 import { distribution, formLink } from "./distribution.js";
 import { mailboxes, mailAvailable } from "./mailboxes.js";
@@ -72,6 +73,7 @@ app.use(
 app.use("/api", limit(500), express.json({ limit: "22mb" }));
 authentication(app);
 mailboxes(app);
+oidc(app);
 app.get(
   "/api/workspace",
   member("read", async (db, u, req) => {
@@ -148,6 +150,14 @@ app.get(
       formUrl:
         !req.get("authorization") && u.role !== "viewer"
           ? await formLink(db, id)
+          : undefined,
+      delegation:
+        u.role !== "viewer" && !req.get("authorization")
+          ? await one(
+              db,
+              "select id,name,email from delegation where doc=$1 and accepted is null",
+              [id],
+            )
           : undefined,
       legacy: !!d.final && !d.proof,
       links: req.get("authorization") ? [] : await links(db, d, u),

@@ -1,3 +1,4 @@
+import { LinkSSO } from "./oidc";
 import { Mailboxes } from "./mailboxes";
 import { useState, useEffect } from "react";
 import {
@@ -647,6 +648,7 @@ export function SettingsPanel({ data, refresh }: ViewProps) {
             <Primary submit label="Enable two-factor authentication" />
           </form>
         )}
+        <LinkSSO />
         <h2>
           <Mail /> Delivery
         </h2>

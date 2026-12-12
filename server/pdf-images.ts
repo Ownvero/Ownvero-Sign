@@ -37,14 +37,22 @@ export function imageLoader(document: PDFDocument, signature = false) {
       )
         throw new Error();
       const bound = signature ? 1024 : 2600;
-      decoder
-        .autoOrient()
-        .resize({
-          width: bound,
-          height: bound,
-          fit: "inside",
-          withoutEnlargement: true,
-        });
+      decoder.autoOrient().resize({
+        width: bound,
+        height: bound,
+        fit: "inside",
+        withoutEnlargement: true,
+      });
+      if (signature) {
+        const pixels = await decoder
+          .clone()
+          .flatten({ background: "white" })
+          .greyscale()
+          .raw()
+          .toBuffer();
+        if (!pixels.some((value) => value < 210))
+          throw new RangeError("Empty image");
+      }
       const asset =
         signature || meta.hasAlpha
           ? await document.embedPng(await decoder.png().toBuffer())

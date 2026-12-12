@@ -248,12 +248,14 @@ export function member(
               ? "read"
               : "";
         check(scope);
-        u = await one<User>(
+        const service = await one(
           db,
-          memberSQL +
-            "join api_keys k on k.member=m.id where k.hashed=$1 and (k.scope=$2 or k.scope='draft')",
-          [sha(bearer), scope],
+          "select member,scope from api_keys where hashed=$1",
+          [sha(bearer)],
         );
+        check(service, "Invalid service key", 401);
+        check(scope === "read" || service.scope === "draft");
+        u = await one<User>(db, memberSQL + "where m.id=$1", [service.member]);
       } else {
         const row = await one(
           db,
@@ -274,4 +276,4 @@ export function member(
     respond(res, data);
   };
 }
-export {verify as verifyMfa}
+export { verify as verifyMfa };

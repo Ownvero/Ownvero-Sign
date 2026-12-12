@@ -68,6 +68,20 @@ export async function webhook(db: DB, id: string, event: string) {
     );
 }
 async function sweep(db: DB) {
+  await db.query(`with eligible as (
+ select d.id from docs d where d.erase_at<=now() and not d.hold and d.parent is null
+ and d.status in ('Voided','Declined','Expired','Completed','Draft')
+ and not exists(select 1 from docs related where related.parent=d.id)
+ and not exists(select 1 from legacy_archive a where a.doc=d.id)
+ and not exists(select 1 from forms f where f.doc=d.id)
+ limit 10 for update skip locked
+ ), removed as (delete from docs where id in (select id from eligible) returning org,id)
+ insert into erasures(org,doc) select org,id from removed`);
+  await db.query(
+    "delete from sessions where expires<now() or seen<now()-interval '1 hour'",
+  );
+  await db.query("delete from invites where expires<now()");
+  await db.query("delete from forms where expires<now()");
   const docs = await rows<Doc>(
     db,
     `select * from docs where status in ('In progress','In review','Approved') and (expires<=now() or next_reminder<=now()) limit 10 for update skip locked`,

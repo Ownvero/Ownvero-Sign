@@ -135,6 +135,31 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
         </article>
         <aside>
           <VStack gap={4}>
+            {d.delegation && editable && (
+              <article className="recipient">
+                <h2>Review delegation</h2>
+                <p>
+                  Proposed signer · {d.delegation.name} ({d.delegation.email}).
+                  Review the new draft and set fresh access codes before
+                  sending.
+                </p>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() =>
+                    void run(async () => {
+                      const child = await api<{ id: string }>(
+                        path + "accept-delegate",
+                        { request: d.delegation?.id },
+                      );
+                      open(child.id);
+                    })
+                  }
+                >
+                  Accept and create draft
+                </button>
+              </article>
+            )}
             {d.status === "Approved" && editable && (
               <Primary
                 label="Send for signature"
@@ -310,6 +335,42 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                 )}
               </section>
             )}
+            {data.user.role === "owner" &&
+              !archive &&
+              !d.hold &&
+              !d.parent &&
+              !related.length &&
+              ["Voided", "Declined", "Expired", "Completed"].includes(
+                d.status,
+              ) && (
+                <details>
+                  <summary>Retention</summary>
+                  {d.eraseAt ? (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => act("cancel-erasure")}
+                    >
+                      Cancel erasure on {date(d.eraseAt)}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => {
+                        if (
+                          prompt(
+                            "Files, signatures and history will be permanently erased after 30 days. Type the full document title to schedule erasure.",
+                          ) === d.title
+                        )
+                          act("erase", { confirm: d.id });
+                      }}
+                    >
+                      Schedule erasure
+                    </button>
+                  )}
+                </details>
+              )}
             {related.map((r) => (
               <button
                 type="button"

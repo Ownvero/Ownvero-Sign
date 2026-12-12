@@ -1,3 +1,4 @@
+import { create } from "./drafts.js";
 import { mailAvailable } from "./mailboxes.js";
 import { randomInt } from "node:crypto";
 import type { Express } from "express";
@@ -29,7 +30,13 @@ import {
   type Decision,
 } from "./db.js";
 import { render, complete, validateMark, validateText } from "./pdf.js";
-import { commitment, proof, verifyFiles } from "./evidence.js";
+import {
+  receipt,
+  verifyDecisions,
+  commitment,
+  proof,
+  verifyFiles,
+} from "./evidence.js";
 import { enqueue, notify, webhook } from "./jobs.js";
 export async function links(db: DB, d: Doc, u: User) {
   if (u.role === "viewer" || d.expires <= new Date()) return [];
@@ -74,7 +81,7 @@ export async function route(db: DB, d: Doc, actor: string, body: unknown) {
     })
     .parse(body);
   check(
-    d.status === "Draft" && revision === d.revision,
+    d.status === "Draft" && !d.erase_at && revision === d.revision,
     "This draft changed",
     409,
   );
@@ -283,6 +290,7 @@ async function recipient(
     return { denied: true };
   }
   verifyFiles(d);
+  await verifyDecisions(db, d, all);
   if (action === "open")
     return {
       name: p.name,
@@ -296,6 +304,50 @@ async function recipient(
       expires: d.expires,
     };
   if (action === "file") return pdf(d.source, "review");
+  if (action === "delegate") {
+    const proposal = z
+      .object({
+        name: z.string().trim().min(1).max(90),
+        email: z.email().max(200).toLowerCase(),
+        consent: z.literal(true),
+        digest: z.string(),
+      })
+      .parse(body);
+    check(
+      p.role === "signer" &&
+        proposal.digest === d.digest &&
+        !d.draft.parties.some((person) => person.email === proposal.email),
+      "Choose a new signer",
+      400,
+    );
+    await db.query(
+      "insert into delegation(doc,idx,name,email) values($1,$2,$3,$4)",
+      [d.id, r.idx, proposal.name, proposal.email],
+    );
+    await db.query(
+      "update docs set status='Voided',updated=now() where id=$1",
+      [d.id],
+    );
+    await db.query("update decisions set nonce=null where doc=$1", [d.id]);
+    await log(
+      db,
+      d.id,
+      p.email,
+      "Requested delegation",
+      JSON.stringify(proposal),
+    );
+    const owner = await one(db, "select email from members where id=$1", [
+      d.owner,
+    ]);
+    await enqueue(
+      db,
+      d.id,
+      owner.email,
+      "Delegation requested",
+      d.draft.title + " requires review. This request was voided.",
+    );
+    return { status: "Voided" };
+  }
   if (action === "decline") {
     await db.query(
       "update docs set status='Declined',updated=now() where id=$1",
@@ -335,6 +387,7 @@ async function recipient(
       digest: d.digest,
       consent,
       at,
+      receipt: receipt(d, r.idx, at, mark, answers),
       mark: sha(mark),
       answers: sha(JSON.stringify(answers)),
       auth: [
@@ -427,6 +480,35 @@ export function workflow(app: Express) {
         d = await getDoc(db, u, id),
         action = req.params.action;
       check(!(d.final && !d.proof), "Archives are read-only", 409);
+      if (action === "accept-delegate") {
+        const proposal = await one<{
+          idx: number;
+          name: string;
+          email: string;
+        }>(
+          db,
+          "select idx,name,email from delegation where id=$1 and doc=$2 and accepted is null",
+          [z.uuid().parse(req.body.request), id],
+        );
+        check(
+          proposal && d.status === "Voided",
+          "This proposal is unavailable",
+          409,
+        );
+        const original = d.draft.parties[proposal.idx];
+        d.draft.parties[proposal.idx] = {
+          ...original,
+          email: proposal.email,
+          name: proposal.name,
+        };
+        const child = await create(db, u, { draft: d.draft, parent: id });
+        await db.query("update delegation set accepted=$2 where doc=$1", [
+          id,
+          child.id,
+        ]);
+        await log(db, id, u.email, "Delegation accepted", child.id);
+        return child;
+      }
       if (action === "route") await route(db, d, u.email, req.body);
       else if (action === "send") {
         check(
@@ -435,6 +517,7 @@ export function workflow(app: Express) {
           409,
         );
         verifyFiles(d);
+        await verifyDecisions(db, d, await decisions(db, id));
         await send(db, d, u.email);
       } else if (action === "void") {
         check(live(d) || d.status === "Approved", "Cannot void", 409);
@@ -487,9 +570,45 @@ export function workflow(app: Express) {
           "Comment",
           z.string().trim().min(1).max(1500).parse(req.body.text),
         );
+      } else if (action === "erase" || action === "cancel-erasure") {
+        check(u.role === "owner");
+        check(
+          !d.hold &&
+            !d.parent &&
+            ["Voided", "Declined", "Expired", "Completed", "Draft"].includes(
+              d.status,
+            ),
+          "Active, related or held records cannot be erased",
+          409,
+        );
+        check(
+          !(await one(db, "select id from docs where parent=$1", [d.id])),
+          "Related records must be retained",
+          409,
+        );
+        check(
+          action === "cancel-erasure" || req.body.confirm === id,
+          "Confirm the record identifier",
+          400,
+        );
+        await db.query(
+          "update docs set erase_at=case when $2 then now()+interval '30 days' else null end where id=$1",
+          [id, action === "erase"],
+        );
+        await log(
+          db,
+          id,
+          u.email,
+          action === "erase"
+            ? "Scheduled erasure in 30 days"
+            : "Cancelled erasure",
+        );
       } else if (action === "hold") {
         check(u.role === "owner");
-        await db.query("update docs set hold=not hold where id=$1", [id]);
+        await db.query(
+          "update docs set erase_at=null,hold=not hold where id=$1",
+          [id],
+        );
         await log(db, id, u.email, d.hold ? "Released hold" : "Placed on hold");
       } else if (action === "task") {
         const t = z

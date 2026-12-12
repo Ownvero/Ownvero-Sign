@@ -1,3 +1,4 @@
+import { SSOLogin } from "./oidc";
 import { StartForm } from "./distribution";
 import "@astryxdesign/core/reset.css";
 import "@astryxdesign/core/astryx.css";
@@ -131,6 +132,7 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
               label={mode === "Set up workspace" ? "Create workspace" : mode}
               icon={<ArrowRight />}
             />
+            {mode === "Sign in" && <SSOLogin />}
             <HStack gap={4}>
               {["Sign in", "Set up workspace", "Join workspace"]
                 .filter((m) => m !== mode)

@@ -213,3 +213,137 @@ test("bulk signing creates distinct envelopes exactly once and supports a revoca
     410,
   );
 });
+test("an altered previous signature prevents completion", async () => {
+  const send = await register(),
+    signer = browser();
+  const draft = draftSchema.parse({
+    title: "Inspection",
+    body: "Confirm",
+    parties: [party("sam"), party("ben")],
+  });
+  const { id } = await send("documents", { draft }),
+    path = "documents/" + id;
+  await send(path + "/route", { revision: 1 });
+  const { links, digest } = await send(path);
+  const input = { digest, consent, answers: {}, mark: "Sam" };
+  await signer("recipient/act", { ...input, token: fromLink(links[0].url) });
+  await pool.query(
+    "update decisions set mark='Edited' where doc=$1 and idx=0",
+    [id],
+  );
+  await signer(
+    "recipient/act",
+    { ...input, token: fromLink(links[1].url), mark: "Ben" },
+    409,
+  );
+  assert.equal((await send(path)).status, "In progress");
+});
+test("legal hold prevails over a scheduled erasure and only the owner can schedule", async () => {
+  const a = await register();
+  const { id } = await a("documents", { draft: { title: "Obsolete draft" } });
+  const path = "documents/" + id;
+  await a(path + "/hold", {});
+  await a(path + "/erase", { confirm: id }, 409);
+  await a(path + "/hold", {});
+  await a(path + "/erase", { confirm: id });
+  assert.ok((await a(path)).eraseAt);
+  await a(path + "/hold", {});
+  assert.equal((await a(path)).eraseAt, null);
+  await a(path + "/hold", {});
+  await a(path + "/erase", { confirm: id });
+  const { tick } = await import("../server/jobs.js");
+  await tick();
+  await a(path);
+  await pool.query(
+    "update docs set erase_at=now()-interval '1 day' where id=$1",
+    [id],
+  );
+  await tick();
+  await a(path, undefined, 404);
+});
+test("read-only keys cannot send, service key writes are idempotent, expired links cannot be used", async () => {
+  const send = await register();
+  const draft = draftSchema.parse({
+    title: "Work order",
+    body: "Complete the order",
+    parties: [party("owner")],
+  });
+  const read = await send("settings/key", { scope: "read" }),
+    write = await send("settings/key", { scope: "draft" });
+  const key = randomUUID();
+  const api = (path: string, token: string, data?: unknown) =>
+    fetch(url + "/api/" + path, {
+      method: data ? "POST" : "GET",
+      headers: {
+        authorization: "Bearer " + token,
+        "idempotency-key": key,
+        "content-type": "application/json",
+      },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+  assert.equal((await api("documents", read.key, { draft })).status, 403);
+  const first = await (await api("documents", write.key, { draft })).json();
+  assert.equal(
+    (await (await api("documents", write.key, { draft })).json()).id,
+    first.id,
+  );
+  assert.equal(
+    (await api("documents", write.key, { draft: { ...draft, title: "Other" } }))
+      .status,
+    409,
+  );
+  const path = "documents/" + first.id;
+  assert.equal(
+    (await api(path + "/route", write.key, { revision: 1 })).status,
+    403,
+  );
+  await send(path + "/route", { revision: 1 });
+  assert.deepEqual((await (await api(path, read.key)).json()).links, []);
+  const token = fromLink((await send(path)).links[0].url);
+  await pool.query(
+    "update docs set expires=now()-interval '1 minute' where id=$1",
+    [first.id],
+  );
+  await browser()("recipient/open", { token }, 410);
+  const { tick } = await import("../server/jobs.js");
+  await tick();
+  assert.equal((await send(path)).status, "Expired");
+  await send("settings/revoke-keys", {});
+  assert.equal((await api("workspace", read.key)).status, 401);
+});
+test("a delegate gets a fresh request only with all required approvals and original consent", async () => {
+  const sender = await register(),
+    first = browser();
+  const draft = draftSchema.parse({
+    title: "Delegation",
+    body: "Review exact duties",
+    parties: [party("alex")],
+  });
+  const { id } = await sender("documents", { draft }),
+    path = "documents/" + id;
+  await sender(path + "/route", { revision: 1 });
+  const r = await sender(path);
+  const input = {
+    name: "Ellis",
+    email: "ellis@example.org",
+    token: fromLink(r.links[0].url),
+    digest: r.digest,
+  };
+  await first("recipient/delegate", input, 400);
+  await first("recipient/delegate", { ...input, consent: true });
+  await first("recipient/open", { token: input.token }, 410);
+  const proposal = await sender(path);
+  assert.equal(proposal.status, "Voided");
+  const { id: next } = await sender(path + "/accept-delegate", {
+    request: proposal.delegation.id,
+  });
+  const replacement = await sender("documents/" + next);
+  assert.equal(replacement.status, "Draft");
+  assert.equal(replacement.draft.parties[0].email, input.email);
+  assert.equal(replacement.parent, id);
+  await sender(
+    path + "/accept-delegate",
+    { request: proposal.delegation.id },
+    409,
+  );
+});

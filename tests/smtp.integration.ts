@@ -1,0 +1,131 @@
+import { test } from "node:test";
+import { SMTPServer } from "smtp-server";
+import { strict as assert } from "node:assert";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { consent } from "../shared/model.js";
+test(
+  "real local SMTP, transient failure, worker crash lease, OTP and completed copy",
+  { skip: !process.env.SMTP_TEST_URL },
+  async (t) => {
+    const inbox: string[] = [];
+    let fail = true;
+    const sink = new SMTPServer({
+      disabledCommands: ["AUTH", "STARTTLS"],
+      onData(stream, _session, callback) {
+        let raw = "";
+        stream.on("data", (chunk) => {
+          raw += chunk.toString();
+        });
+        stream.on("end", () => {
+          if (fail) {
+            fail = false;
+            callback(Error("Temporary failure"));
+            return;
+          }
+          inbox.push(raw);
+          callback();
+        });
+      },
+    });
+    sink.listen(0, "127.0.0.1");
+    await once(sink.server, "listening");
+    t.after(() => sink.close());
+    const port = (sink.server.address() as { port: number }).port;
+    const db = process.env.SMTP_TEST_URL || "";
+    assert.equal(new URL(db).pathname, "/pactora_smtp_test");
+    Object.assign(process.env, {
+      DATABASE_URL: db,
+      SMTP_URL: "smtp://127.0.0.1:" + port,
+      MAIL_FROM: "sender@example.org",
+      WEBHOOK_URL: "",
+      SEAL_PATH: "",
+    });
+    const { app } = await import("../server/app.js");
+    const { init, pool } = await import("../server/db.js");
+    const { tick } = await import("../server/jobs.js");
+    await init();
+    const server = app.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(async () => {
+      server.close();
+      await pool.end();
+    });
+    const url =
+      "http://127.0.0.1:" +
+      (server.address() as { port: number }).port +
+      "/api/";
+    let cookie = "";
+    const send = async (path: string, body?: unknown, status = 200) => {
+      const res = await fetch(url + path, {
+        headers: {
+          origin: process.env.APP_URL || "",
+          cookie: path.startsWith("recipient/") ? "" : cookie,
+          "content-type": "application/json",
+        },
+        method: body ? "POST" : "GET",
+        body: JSON.stringify(body),
+      });
+      cookie = res.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+      assert.equal(res.status, status, path);
+      return res.json();
+    };
+    await send("setup", {
+      key: process.env.SETUP_KEY,
+      name: "Alex",
+      email: randomUUID() + "@example.org",
+      workspace: "Local team",
+      password: randomUUID(),
+    });
+    const { id } = await send("documents", {
+      draft: {
+        title: "Consent form",
+        body: "Example",
+        parties: [
+          {
+            name: "Lee",
+            role: "signer",
+            order: 1,
+            otp: true,
+            email: "lee@example.org",
+          },
+        ],
+      },
+    });
+    const path = "documents/" + id;
+    await send(path + "/route", { revision: 1 });
+    await tick();
+    const d = await send(path);
+    assert.equal(d.deliveries[0].state, "Retry");
+    const token = d.links[0].url.split("/").at(-1);
+    await pool.query(
+      "update jobs set state='Sending',available=now()-interval '3 minutes' where doc=$1",
+      [id],
+    );
+    await Promise.all([tick(), tick()]);
+    assert.equal(inbox.length, 1);
+    assert.equal((await send(path)).deliveries[0].state, "Delivered");
+    await send("recipient/open", { token, otp: "wrong" }, 403);
+    await send("recipient/otp", { token });
+    await tick();
+    const otp = inbox.at(-1)?.match(/one-time code is (\d{6})/)?.[1];
+    assert.ok(otp);
+    const { digest } = await send("recipient/open", { token, otp });
+    await send("recipient/act", {
+      token,
+      otp,
+      digest,
+      consent,
+      mark: "Lee",
+      answers: {},
+    });
+    await send(
+      "recipient/act",
+      { token, otp, digest, consent, mark: "Lee", answers: {} },
+      410,
+    );
+    await tick();
+    assert.equal(inbox.length, 3);
+    assert.match(inbox[2], /application\/pdf/);
+  },
+);

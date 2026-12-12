@@ -215,6 +215,7 @@ export type Status =
   | "Voided"
   | "Expired";
 export type Summary = {
+  eraseAt: string | null;
   id: string;
   title: string;
   status: Status;
@@ -271,6 +272,7 @@ export type Dashboard = {
   members: User[];
 };
 export type RecordView = Summary & {
+  delegation?: { id: string; name: string; email: string };
   legacy: boolean;
   formUrl?: string;
   draft: Draft;

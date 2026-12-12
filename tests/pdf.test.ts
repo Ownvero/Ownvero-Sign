@@ -212,3 +212,18 @@ test("signature validation accepts supported scripts and rejects invalid input b
   await assert.rejects(validateMark("data:image/png;base64,AAAA"), RangeError);
   assert.throws(() => validateText("🌁"), RangeError);
 });
+test("empty or transparent signature images are rejected", async () => {
+  const b = await sharp({
+    create: {
+      width: 320,
+      height: 120,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .png()
+    .toBuffer();
+  await assert.rejects(
+    validateMark("data:image/png;base64," + b.toString("base64")),
+  );
+});

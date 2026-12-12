@@ -100,3 +100,57 @@ export function verifyFiles(d: Doc) {
     );
   } else check(!d.final || !d.commitment, "Missing evidence", 409);
 }
+
+// A decision is stored separately from the immutable source and the public event chain.
+// Bind the two with a keyed receipt before allowing a later stage to rely on it.
+export function receipt(
+  d: Doc,
+  idx: number,
+  at: Date,
+  mark: string,
+  answers: Record<string, string>,
+) {
+  return mac(
+    stable([
+      "decision/v1",
+      d.id,
+      d.commitment,
+      idx,
+      at.toISOString(),
+      sha(mark),
+      answers,
+    ]),
+  );
+}
+export async function verifyDecisions(
+  db: DB,
+  d: Doc,
+  all: import("./db.js").Decision[],
+) {
+  const events = await audit(db, d.id);
+  const recorded = events.filter((e) =>
+    ["Signed", "Witnessed", "Approved"].includes(e.event),
+  );
+  const finished = all.filter((r) => r.at);
+  const invalid = "A previous decision failed its integrity check";
+  check(
+    recorded.length === finished.length &&
+      all.length === d.draft.parties.filter((p) => p.role !== "copy").length,
+    invalid,
+    409,
+  );
+  for (const r of finished) {
+    const person = d.draft.parties[r.idx],
+      event = recorded.find((e) => e.actor === person.email);
+    check(event && r.mark && r.at && r.answers, invalid, 409);
+    const data = JSON.parse(event.detail);
+    check(
+      data.receipt === receipt(d, r.idx, r.at, r.mark, r.answers) &&
+        data.digest === d.digest &&
+        data.mark === sha(r.mark) &&
+        data.answers === sha(JSON.stringify(r.answers)),
+      invalid,
+      409,
+    );
+  }
+}

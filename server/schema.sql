@@ -19,3 +19,6 @@ create table if not exists requests(org uuid references spaces,key text,hash tex
 create table if not exists legacy_archive(org uuid references spaces,legacy_id text,doc uuid references docs,manifest jsonb,primary key(org,legacy_id));
 create table if not exists legacy_files(doc uuid references docs,location text,bytes bytea,sha text,primary key(doc,location));
 create table if not exists forms(doc uuid primary key references docs on delete cascade,revision int,nonce text unique,expires timestamptz);
+alter table docs add column if not exists erase_at timestamptz;
+create table if not exists erasures(org uuid references spaces,doc uuid primary key,erased timestamptz default now());
+create table if not exists delegation(id uuid primary key default gen_random_uuid(),doc uuid unique references docs on delete cascade,idx int,name text,email text,accepted uuid references docs);

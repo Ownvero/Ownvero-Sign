@@ -15,7 +15,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=4317
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY assets/ ./assets/
-COPY server/schema.sql server/mailboxes.sql ./server/
+COPY server/schema.sql server/mailboxes.sql server/oidc.sql ./server/
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
 USER node
 EXPOSE 4317

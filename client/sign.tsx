@@ -382,6 +382,48 @@ export function Signing({ token }: { token: string }) {
               >
                 Decline
               </button>
+              {info.role === "signer" && (
+                <details>
+                  <summary>Propose another signer</summary>
+                  <p>
+                    This voids the current request. The sender must review your
+                    proposal and collect all signatures again.
+                  </p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const proposal = Object.fromEntries(
+                        new FormData(e.currentTarget),
+                      );
+                      if (
+                        confirm(
+                          "I consent to naming this replacement and voiding the current request.",
+                        )
+                      )
+                        void run(async () => {
+                          await api("recipient/delegate", {
+                            ...credentials,
+                            ...proposal,
+                            digest: info.digest,
+                            consent: true,
+                          });
+                          finish("Proposal sent to the sender");
+                        });
+                    }}
+                  >
+                    <Input name="name" label="Replacement name" required />
+                    <Input
+                      name="email"
+                      label="Replacement email"
+                      type="email"
+                      required
+                    />
+                    <button type="submit" className="secondary">
+                      Request delegation
+                    </button>
+                  </form>
+                </details>
+              )}
             </VStack>
           </aside>
         </section>

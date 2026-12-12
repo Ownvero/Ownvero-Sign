@@ -44,6 +44,7 @@ test(
     const { app } = await import("../server/app.js");
     const { init, pool } = await import("../server/db.js");
     const { tick } = await import("../server/jobs.js");
+    process.env.ALLOW_MULTIPLE_WORKSPACES = "true";
     await init();
     const server = app.listen(0, "127.0.0.1");
     await once(server, "listening");

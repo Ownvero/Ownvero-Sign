@@ -17,6 +17,7 @@ test(
       SEAL_PATH: "",
     });
     const { init, pool } = await import("../server/db.js");
+    process.env.ALLOW_MULTIPLE_WORKSPACES = "true";
     await init();
     const { app } = await import("../server/app.js");
     const server = app.listen(0, "127.0.0.1");

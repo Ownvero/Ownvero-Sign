@@ -24,7 +24,7 @@ const key = () => Buffer.from(process.env.SECRET || "", "hex");
 export async function init() {
   if (
     !process.env.DATABASE_URL ||
-    key().length !== 32 ||
+    !/^([0-9a-fA-F]{64})$/.test(process.env.SECRET || "") ||
     new URL(origin).origin !== origin ||
     (!origin.startsWith("https:") &&
       !["localhost", "127.0.0.1"].includes(new URL(origin).hostname))

@@ -36,6 +36,7 @@ services:
       DATABASE_URL: postgresql://pactora:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@db:5432/pactora
       SECRET: ${SECRET:?Set a stable 32-byte hex secret}
       APP_URL: ${APP_URL:-http://127.0.0.1:4317}
+      ALLOW_MULTIPLE_WORKSPACES: ${ALLOW_MULTIPLE_WORKSPACES:-false}
       SETUP_KEY: ${SETUP_KEY:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}

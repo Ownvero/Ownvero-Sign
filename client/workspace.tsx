@@ -1,3 +1,4 @@
+import { Security } from "./security";
 import { AgreementCalendar } from "./calendar";
 import { noticeStart } from "../shared/calendar";
 import { LinkSSO } from "./oidc";
@@ -15,7 +16,6 @@ import {
   BookOpen,
   Mail,
   Clock3,
-  ShieldCheck,
 } from "lucide-react";
 import { VStack } from "@astryxdesign/core/Stack";
 import {
@@ -586,7 +586,6 @@ export function SettingsPanel({ data, refresh }: ViewProps) {
   const { user, members, smtp } = data,
     { busy, run, error } = useAction();
   const [result, show] = useState(""),
-    [qr, image] = useState(""),
     [role, set] = useState("viewer"),
     [scope, scopeTo] = useState("read");
   const update = (action: string, fields = {}) =>
@@ -595,8 +594,7 @@ export function SettingsPanel({ data, refresh }: ViewProps) {
         "settings/" + action,
         fields,
       );
-      image(resp.qr || "");
-      show(resp.key || resp.secret || "Changes saved");
+      show(resp.key || "Changes saved");
       await refresh();
     });
   return (
@@ -664,48 +662,23 @@ export function SettingsPanel({ data, refresh }: ViewProps) {
           </details>
         )}
         {error}
-        {result && <output>{result}</output>}
-        <h2>
-          <ShieldCheck /> Security
-        </h2>
-        <section className="flex">
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => update("revoke")}
-          >
-            Sign out other sessions
-          </button>
-          {user.mfa ? (
-            <b>Authenticator enabled</b>
-          ) : (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => update("factor")}
-            >
-              Set up authenticator
+        {result && (
+          <section className="flex">
+            <output>{result}</output>
+            <button type="button" className="text" onClick={() => show("")}>
+              Dismiss
             </button>
-          )}
-        </section>
-        {qr && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              update("confirm", {
-                code: new FormData(e.currentTarget).get("code"),
-              });
-            }}
-          >
-            <img width="180" src={qr} alt="Scan with your authenticator" />
-            <Input
-              label="Enter the current authenticator code"
-              name="code"
-              required
-            />
-            <Primary submit label="Enable two-factor authentication" />
-          </form>
+          </section>
         )}
+        <Security data={data} refresh={refresh} />
+        <button
+          type="button"
+          className="text"
+          disabled={busy}
+          onClick={() => update("revoke")}
+        >
+          Sign out other sessions
+        </button>
         <LinkSSO />
         <h2>
           <Mail /> Delivery

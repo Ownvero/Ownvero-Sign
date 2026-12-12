@@ -10,10 +10,9 @@ test("owner creates, requests approval and sends, separate browsers review and s
   const shot = async (name: string) =>
     page.screenshot({ animations: "disabled", path: out + name + ".png" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Set up workspace" }).waitFor();
+  await page.getByRole("button", { name: "Create workspace" }).waitFor();
   await page.evaluate(() => document.fonts.ready);
   await shot("login");
-  await page.getByRole("button", { name: "Set up workspace" }).click();
   await page.getByLabel("Full name").fill("Rowan Ellis");
   await page.getByLabel("Workspace name").fill("Haven Studio");
   await page.getByLabel("Setup key").fill(process.env.SETUP_KEY || "");

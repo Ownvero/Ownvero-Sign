@@ -32,3 +32,8 @@ create table if not exists member_events(
   at timestamptz not null default clock_timestamp()
 );
 create index if not exists membership_history on member_events(org,seq);
+alter table sessions add column if not exists public_id uuid not null default gen_random_uuid();
+alter table invites add column if not exists public_id uuid not null default gen_random_uuid();
+alter table api_keys add column if not exists public_id uuid not null default gen_random_uuid();
+alter table members add column if not exists factor_expires timestamptz;
+create table if not exists recovery_codes(member uuid not null references members on delete cascade,hashed text not null,primary key(member,hashed));

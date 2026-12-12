@@ -7,6 +7,7 @@ import { themes } from "../astryx-themes";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/newsreader/500.css";
 import "./theme.css";
+import "./experience.css";
 import { useCallback, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
@@ -58,12 +59,33 @@ const nav = [
 ] as const;
 function Login({ refresh }: { refresh: () => Promise<void> }) {
   const [mode, change] = useState("Sign in"),
+    [state, loaded] = useState<{ setup: boolean }>(),
+    [failed, offline] = useState(false),
+    [visible, reveal] = useState(false),
     { run, busy, error } = useAction();
+  useEffect(() => {
+    let current = true;
+    void api<{ setup: boolean }>("bootstrap")
+      .then((v) => {
+        if (current) {
+          loaded(v);
+          if (v.setup) change("Set up workspace");
+        }
+      })
+      .catch(() => {
+        if (current) offline(true);
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
+  if (!state && !failed) return <p className="empty">Opening Pactora…</p>;
   return (
     <article className="login">
       <section className="auth">
         <Brand />
         <form
+          key={mode}
           onSubmit={(e) => {
             e.preventDefault();
             const fields = Object.fromEntries(new FormData(e.currentTarget));
@@ -74,13 +96,21 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
           }}
         >
           <VStack gap={4}>
-            <h1>{mode}</h1>
+            <h1>
+              {mode === "Set up workspace" ? "Create your workspace" : mode}
+            </h1>
+            {failed && (
+              <p role="alert">
+                Workspace setup is unavailable. Check your connection and
+                reload.
+              </p>
+            )}
             <p>
               {mode === "Sign in"
                 ? "Access your agreement workspace."
                 : mode === "Join workspace"
                   ? "Use the invitation from your workspace owner."
-                  : "Create an owner account with your installation key."}
+                  : "You’ll be the owner. Use the setup key shown in your terminal or provided by your administrator."}
             </p>
             {mode !== "Sign in" && (
               <Input label="Full name" name="name" required />
@@ -98,7 +128,7 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
             <Input
               label="Password"
               name="password"
-              type="password"
+              type={visible ? "text" : "password"}
               minLength={12}
               required
               placeholder={mode === "Sign in" ? "" : "At least 12 characters"}
@@ -106,11 +136,19 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
                 mode === "Sign in" ? "current-password" : "new-password"
               }
             />
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={visible}
+                onChange={(e) => reveal(e.target.checked)}
+              />
+              Show password
+            </label>
             {mode === "Sign in" ? (
               <details>
-                <summary>Use an authenticator code</summary>
+                <summary>Use an authenticator or recovery code</summary>
                 <Input
-                  label="Six-digit code"
+                  label="Authenticator or recovery code"
                   name="code"
                   autoComplete="one-time-code"
                 />
@@ -120,6 +158,7 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
                 label={
                   mode === "Set up workspace" ? "Setup key" : "Invitation code"
                 }
+                autoComplete="off"
                 name="key"
                 type="password"
                 required
@@ -135,13 +174,19 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
             {mode === "Sign in" && <SSOLogin />}
             <HStack gap={4}>
               {["Sign in", "Set up workspace", "Join workspace"]
-                .filter((m) => m !== mode)
+                .filter(
+                  (m) =>
+                    m !== mode && (m !== "Set up workspace" || state?.setup),
+                )
                 .map((m) => (
                   <button
                     type="button"
                     key={m}
                     className="text"
-                    onClick={() => change(m)}
+                    onClick={() => {
+                      reveal(false);
+                      change(m);
+                    }}
                   >
                     {m}
                   </button>
@@ -149,7 +194,7 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
             </HStack>
           </VStack>
         </form>
-        <small>PACTORA · Self-hosted edition</small>
+        <small>Self-hosted · Your organisation controls its records</small>
       </section>
       <aside className="art" aria-hidden="true">
         <section className="print">

@@ -19,6 +19,7 @@ before(async () => {
     false,
     "Use an isolated database and disable external integrations",
   );
+  process.env.ALLOW_MULTIPLE_WORKSPACES = "true";
   await init();
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   url = "http://127.0.0.1:" + (server.address() as { port: number }).port;

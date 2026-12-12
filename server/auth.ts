@@ -1,3 +1,11 @@
+import {
+  account,
+  canSetup,
+  endAccess,
+  newCodes,
+  passwordCheck,
+  recover,
+} from "./account.js";
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { Secret, TOTP } from "otpauth";
@@ -22,7 +30,7 @@ export const session = (req: Request) =>
 const authSchema = z.object({
   email: z.email().max(200).toLowerCase(),
   password: z.string().min(12).max(256),
-  code: z.string().max(12).optional(),
+  code: z.string().trim().max(40).optional(),
 });
 const label = z.string().trim().min(1).max(90);
 const setupSchema = authSchema.extend({
@@ -63,6 +71,13 @@ async function verify(
   );
 }
 export function authentication(app: Express) {
+  app.get("/api/bootstrap", async (_req, res) => {
+    res.json({ setup: await tx(canSetup) });
+  });
+  app.get(
+    "/api/security",
+    member("read", (db, u, req) => account(db, u, session(req))),
+  );
   app.post(["/api/setup", "/api/login"], async (req, res) => {
     const raw = random();
     await tx(async (db) => {
@@ -79,6 +94,14 @@ export function authentication(app: Express) {
           invite || (setup && setup.length >= 16 && equal(input.key, setup)),
           "Invalid setup key or invitation",
         );
+        if (!invite) {
+          // Serialise first-owner claims with the workspace insert, including across processes.
+          await db.query("select pg_advisory_xact_lock(774321)");
+          check(
+            await canSetup(db),
+            "Setup has closed. Sign in or ask for an invitation.",
+          );
+        }
         const org =
           invite?.org ??
           (
@@ -115,8 +138,12 @@ export function authentication(app: Express) {
           "Check email and password",
           401,
         );
-        if (user.mfa)
-          await verify(db, user.id, user.email, user.mfa, input.code || "");
+        if (user.mfa) {
+          if (input.code && input.code.length > 12)
+            await recover(db, user.id, input.code);
+          else
+            await verify(db, user.id, user.email, user.mfa, input.code || "");
+        }
         id = user.id;
       }
       await db.query("insert into sessions(hashed,member) values($1,$2)", [
@@ -143,6 +170,10 @@ export function authentication(app: Express) {
     "/api/settings/:action",
     member("read", async (db, u, req) => {
       const { action } = req.params;
+      if (["end-session", "withdraw", "drop-key"].includes(String(action))) {
+        check(action === "end-session" || u.role === "owner");
+        return endAccess(db, u, session(req), String(action), req.body);
+      }
       if (action === "revoke") {
         await db.query("delete from sessions where member=$1 and hashed<>$2", [
           u.id,
@@ -152,10 +183,11 @@ export function authentication(app: Express) {
       }
       if (action === "factor") {
         check(!u.mfa);
+        await passwordCheck(db, u.id, req.body.password);
         const secret = new Secret({ size: 20 }).base32,
           enc = encrypt(secret);
         await db.query(
-          "update members set pending=$1 where id=$2 and mfa is null",
+          "update members set pending=$1,factor_expires=now()+interval '10 minutes' where id=$2 and mfa is null",
           [enc, u.id],
         );
         return {
@@ -164,12 +196,13 @@ export function authentication(app: Express) {
         };
       }
       if (action === "confirm") {
-        const { pending } = await one(
+        const entry = await one(
           db,
-          "select pending from members where id=$1 for update",
+          "select pending from members where id=$1 and factor_expires>now() for update",
           [u.id],
         );
-        check(pending && !u.mfa);
+        const pending = entry?.pending;
+        check(pending && !u.mfa, "Start authenticator setup again.", 409);
         await verify(
           db,
           u.id,
@@ -178,14 +211,29 @@ export function authentication(app: Express) {
           z.string().parse(req.body.code),
         );
         await db.query(
-          "update members set mfa=pending,pending=null where id=$1",
+          "update members set mfa=pending,pending=null,factor_expires=null where id=$1",
           [u.id],
         );
         await db.query("delete from sessions where member=$1 and hashed<>$2", [
           u.id,
           session(req),
         ]);
-        return {};
+        return { recovery: await newCodes(db, u.id) };
+      }
+      if (action === "replace-codes") {
+        await passwordCheck(db, u.id, req.body.password);
+        const item = await one(db, "select mfa from members where id=$1", [
+          u.id,
+        ]);
+        check(item.mfa);
+        await verify(
+          db,
+          u.id,
+          u.email,
+          item.mfa,
+          z.string().length(6).parse(req.body.code),
+        );
+        return { recovery: await newCodes(db, u.id) };
       }
       check(u.role === "owner");
       if (action === "member") {
@@ -223,6 +271,13 @@ export function authentication(app: Express) {
           })
           .parse(req.body);
         const key = random();
+        await db.query("select pg_advisory_xact_lock(hashtext($1))", [
+          u.org + email,
+        ]);
+        await db.query("delete from invites where org=$1 and email=$2", [
+          u.org,
+          email,
+        ]);
         await db.query(
           "insert into invites(hashed,org,email,role) values($1,$2,$3,$4)",
           [sha(key), u.org, email, role],
@@ -265,6 +320,8 @@ export function member(
   return async (req: Request, res: Response) => {
     const data = await tx(async (db) => {
       const bearer = req.get("authorization")?.match(/^Bearer ([\w-]+)$/)?.[1];
+      if (req.get("authorization") !== undefined)
+        check(bearer, "Invalid service key", 401);
       let u: User;
       if (bearer) {
         const scope =

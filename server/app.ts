@@ -32,6 +32,9 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         "default-src": ["'self'"],
+        "object-src": ["'none'"],
+        "base-uri": ["'none'"],
+        "form-action": ["'self'"],
         "img-src": ["'self'", "data:", "blob:"],
         "worker-src": ["'self'", "blob:"],
         "script-src": ["'self'", "'wasm-unsafe-eval'"],
@@ -71,7 +74,10 @@ app.use("/api", (req, res, next) => {
     (!req.is("application/json") ||
       (req.get("origin") !== origin &&
         !(
-          req.get("authorization")?.startsWith("Bearer ") && !req.get("origin")
+          req.path === "/documents" &&
+          /^Bearer [\w-]+$/.test(req.get("authorization") || "") &&
+          !req.get("origin") &&
+          !req.get("cookie")
         )))
   )
     return res
@@ -91,7 +97,30 @@ app.use(
   ["/api/setup", "/api/login", "/api/settings", "/api/recipient"],
   limit(50),
 );
-app.use("/api", limit(500), express.json({ limit: "22mb" }));
+app.use("/api", limit(500));
+app.use(
+  [
+    "/api/setup",
+    "/api/login",
+    "/api/settings",
+    "/api/public",
+    "/api/oidc",
+    "/api/mailboxes",
+  ],
+  express.json({ limit: "32kb", inflate: false }),
+);
+app.use(
+  "/api",
+  express.json({ limit: "22mb", inflate: false }),
+  (req, res, next) => {
+    if (
+      req.method !== "GET" &&
+      (!req.body || typeof req.body !== "object" || Array.isArray(req.body))
+    )
+      return res.status(400).json({ error: "Send a JSON object." });
+    next();
+  },
+);
 authentication(app);
 mailboxes(app);
 oidc(app);
@@ -262,7 +291,7 @@ const errors: ErrorRequestHandler = (e, _req, res, _next) => {
     return res.status(400).json({ error: e.message });
   if (e.code === "23505")
     return res.status(409).json({ error: "This entry already exists" });
-  if (e.status === 413 || e.status === 400)
+  if (e.status === 413 || e.status === 400 || e.status === 415)
     return res.status(e.status).json({ error: "Invalid or oversized request" });
   console.error("Request failed", e.code || e.name);
   res

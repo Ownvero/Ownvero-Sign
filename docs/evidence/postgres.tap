@@ -1,0 +1,110 @@
+TAP version 13
+# render 10 pages [712,472,429] ms
+# search 100 drafts [9,3,3,3,3,3,3,3,3,3] ms
+# batch 10 [1429] ms
+# 8 concurrent signatures including finalisation [410] ms
+# Subtest: production HTTP benchmark on a fresh synthetic workspace
+ok 1 - production HTTP benchmark on a fresh synthetic workspace
+  ---
+  duration_ms: 5281.33675
+  type: 'test'
+  ...
+# Subtest: only workspace owners can change access, revoke sessions and restore membership
+ok 2 - only workspace owners can change access, revoke sessions and restore membership
+  ---
+  duration_ms: 1841.261375
+  type: 'test'
+  ...
+# Subtest: reject cross-origin JSON mutations and throttle repeated login attempts
+ok 3 - reject cross-origin JSON mutations and throttle repeated login attempts
+  ---
+  duration_ms: 94.505625
+  type: 'test'
+  ...
+# Subtest: v1.2.0 migration reconciles exact PDFs, preserves its audit chain, limits tenants and detects drift
+ok 4 - v1.2.0 migration reconciles exact PDFs, preserves its audit chain, limits tenants and detects drift
+  ---
+  duration_ms: 2354.664625
+  type: 'test'
+  ...
+# Subtest: real local SMTP, transient failure, worker crash lease, OTP and completed copy
+ok 5 - real local SMTP, transient failure, worker crash lease, OTP and completed copy
+  ---
+  duration_ms: 2983.652542
+  type: 'test'
+  ...
+# Subtest: isolate organisations and reject stale autosaves or anonymous reads
+ok 6 - isolate organisations and reject stale autosaves or anonymous reads
+  ---
+  duration_ms: 784.967958
+  type: 'test'
+  ...
+# Subtest: freeze, approve, send, sign concurrently, reject replay and renew without changing PDF
+ok 7 - freeze, approve, send, sign concurrently, reject replay and renew without changing PDF
+  ---
+  duration_ms: 1412.778625
+  type: 'test'
+  ...
+# Subtest: workspace invitations, restricted viewers, access codes, rotation, decline and tampered file
+ok 8 - workspace invitations, restricted viewers, access codes, rotation, decline and tampered file
+  ---
+  duration_ms: 568.481167
+  type: 'test'
+  ...
+# Subtest: bulk signing creates distinct envelopes exactly once and supports a revocable reusable form
+ok 9 - bulk signing creates distinct envelopes exactly once and supports a revocable reusable form
+  ---
+  duration_ms: 786.385792
+  type: 'test'
+  ...
+# Subtest: an altered previous signature prevents completion
+ok 10 - an altered previous signature prevents completion
+  ---
+  duration_ms: 358.566708
+  type: 'test'
+  ...
+# Subtest: legal hold prevails over a scheduled erasure and only the owner can schedule
+ok 11 - legal hold prevails over a scheduled erasure and only the owner can schedule
+  ---
+  duration_ms: 230.6845
+  type: 'test'
+  ...
+# Subtest: read-only keys cannot send, service key writes are idempotent, expired links cannot be used
+ok 12 - read-only keys cannot send, service key writes are idempotent, expired links cannot be used
+  ---
+  duration_ms: 357.91375
+  type: 'test'
+  ...
+# Subtest: a delegate gets a fresh request only with all required approvals and original consent
+ok 13 - a delegate gets a fresh request only with all required approvals and original consent
+  ---
+  duration_ms: 346.754042
+  type: 'test'
+  ...
+# Subtest: offline verifier checks the expected key, certificate, source and completed bytes
+ok 14 - offline verifier checks the expected key, certificate, source and completed bytes
+  ---
+  duration_ms: 752.440708
+  type: 'test'
+  ...
+# Subtest: field values must belong to the active recipient, attachments are recoverable and tenant isolated
+ok 15 - field values must belong to the active recipient, attachments are recoverable and tenant isolated
+  ---
+  duration_ms: 995.315417
+  type: 'test'
+  ...
+# Subtest: signed webhook retries reach a durable inbox once, even when acknowledgement is lost
+ok 16 - signed webhook retries reach a durable inbox once, even when acknowledgement is lost
+  ---
+  duration_ms: 413.939417
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8323.255459

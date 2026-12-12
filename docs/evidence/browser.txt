@@ -1,0 +1,5 @@
+  ✓  1 tests/journey.spec.ts:4:1 › owner creates, requests approval and sends, separate browsers review and sign, owner renews (8.9s)
+  ✓  2 tests/journey.spec.ts:171:1 › import PDF pages and DOCX text, rotate, reorder, save and recover a previous revision (4.4s)
+  ✓  3 tests/journey.spec.ts:236:1 › title variables and keyboard block arrangement survive refresh (5.2s)
+  ✓  4 tests/journey.spec.ts:289:1 › an independent account signs by link without sender access, and suspended staff lose their sessions (4.6s)
+  4 passed (25.4s)

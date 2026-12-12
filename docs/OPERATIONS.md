@@ -89,3 +89,9 @@ scripts/backup.sh --manifest
 PostgreSQL 17.3 restored an isolated test database into a previously empty target. All 15 public table counts and digests matched. The snapshot included five documents, three decisions, sixteen audit events, and one completed PDF with certificate and proof. PostgreSQL independently recomputed the stored source and final PDF fingerprints without a mismatch. The compiled application verified its proofs and all sixteen events against the restored copy in a read-only transaction. A changed manifest, existing backup path, mismatched confirmation and second restore to a populated database all failed safely.
 
 A separate production-dependency install with Node 22.23.4 served the compiled client and database health endpoint on loopback and refused anonymous workspace access. Docker Compose 5.8.1 accepted the configuration. The Docker daemon was unavailable, so the actual Linux image, first-start role creation, container health checks and network isolation remain unverified.
+
+## Final schema rehearsal
+
+On application commit 3168130 the updated schema restored into a separate fresh PostgreSQL 17.3 database. All 24 public table counts and digests matched the exported snapshot, including five documents, fourteen revisions, three decisions, one membership change, twenty-five audit events and two completed records. A read-only verification pass checked every event chain and both evidence packages and decision receipts. A second SQL pass found no mismatched original or final PDF hashes. This complements the earlier refusal tests. No production data was present.
+
+A clean archive of the same commit passed npm ci, the production build, development dependency removal and a standalone production-mode launch against another empty database. It served root and health, denied unauthenticated access, provisioned a synthetic workspace and rendered its first PDF. Only loopback ingress was used.

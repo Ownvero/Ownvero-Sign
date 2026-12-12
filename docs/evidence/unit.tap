@@ -1,0 +1,184 @@
+TAP version 13
+# Subtest: the agreement calendar uses signed terms, includes open tasks only for visible records and subtracts calendar days across leap day
+ok 1 - the agreement calendar uses signed terms, includes open tasks only for visible records and subtracts calendar days across leap day
+  ---
+  duration_ms: 18.255125
+  type: 'test'
+  ...
+# Subtest: zero notice produces one expiry, invalid dates are ignored and DST has no effect
+ok 2 - zero notice produces one expiry, invalid dates are ignored and DST has no effect
+  ---
+  duration_ms: 0.197625
+  type: 'test'
+  ...
+# Subtest: month pages start on Monday, align leap days, cross year boundaries and reject impossible months
+ok 3 - month pages start on Monday, align leap days, cross year boundaries and reject impossible months
+  ---
+  duration_ms: 0.568
+  type: 'test'
+  ...
+# Subtest: iCalendar export uses date-only entries, folds Unicode safely, escapes text and omits assignee addresses
+ok 4 - iCalendar export uses date-only entries, folds Unicode safely, escapes text and omits assignee addresses
+  ---
+  duration_ms: 1.286833
+  type: 'test'
+  ...
+# Subtest: approval gates parallel signing and later witnesses, copy never signs
+ok 5 - approval gates parallel signing and later witnesses, copy never signs
+  ---
+  duration_ms: 0.745875
+  type: 'test'
+  ...
+# Subtest: round each line tax half-up in pennies, honour deselection and use literal substitutions
+ok 6 - round each line tax half-up in pennies, honour deselection and use literal substitutions
+  ---
+  duration_ms: 2.67575
+  type: 'test'
+  ...
+# Subtest: frame permission is restricted to the embedded route and configured origin
+ok 7 - frame permission is restricted to the embedded route and configured origin
+  ---
+  duration_ms: 1476.900291
+  type: 'test'
+  ...
+# Subtest: offline review retains source references and rejects impossible dates
+ok 8 - offline review retains source references and rejects impossible dates
+  ---
+  duration_ms: 1.453916
+  type: 'test'
+  ...
+# Subtest: only configured endpoints receive individually authorised requests, and every finding cites existing source text
+ok 9 - only configured endpoints receive individually authorised requests, and every finding cites existing source text
+  ---
+  duration_ms: 91.589542
+  type: 'test'
+  ...
+# Subtest: workspace review is read-only, scoped and rejects unsolicited model calls
+ok 10 - workspace review is read-only, scoped and rejects unsolicited model calls
+  ---
+  duration_ms: 357.520792
+  type: 'test'
+  ...
+# Subtest: OAuth URL binds S256 to the verifier and requests delegated send only
+ok 11 - OAuth URL binds S256 to the verifier and requests delegated send only
+  ---
+  duration_ms: 2.935916
+  type: 'test'
+  ...
+# Subtest: MIME mail is encoded for each API and failed submissions are not acknowledged
+ok 12 - MIME mail is encoded for each API and failed submissions are not acknowledged
+  ---
+  duration_ms: 94.7725
+  type: 'test'
+  ...
+# Subtest: owner OAuth state is browser bound, one-use and tenant scoped. Refresh tokens rotate and disconnect clears local authority
+ok 13 - owner OAuth state is browser bound, one-use and tenant scoped. Refresh tokens rotate and disconnect clears local authority
+  ---
+  duration_ms: 482.838542
+  type: 'test'
+  ...
+# Subtest: only an explicitly configured HTTPS issuer is accepted
+ok 14 - only an explicitly configured HTTPS issuer is accepted
+  ---
+  duration_ms: 1.186375
+  type: 'test'
+  ...
+# Subtest: local signed OIDC responses require deliberate linking, signed tokens and a separate local factor
+ok 15 - local signed OIDC responses require deliberate linking, signed tokens and a separate local factor
+  ---
+  duration_ms: 1894.129041
+  type: 'test'
+  ...
+# Subtest: the same multilingual text, table and explicit break produce the same two review pages
+ok 16 - the same multilingual text, table and explicit break produce the same two review pages
+  ---
+  duration_ms: 521.61275
+  type: 'test'
+  ...
+# Subtest: an imported page keeps its landscape ratio and stays separate from following body text
+ok 17 - an imported page keeps its landscape ratio and stays separate from following body text
+  ---
+  duration_ms: 186.805792
+  type: 'test'
+  ...
+# Subtest: invalid images and unsupported characters fail explicitly
+ok 18 - invalid images and unsupported characters fail explicitly
+  ---
+  duration_ms: 219.113667
+  type: 'test'
+  ...
+# Subtest: completion appends marks and produces a certificate without altering the frozen original
+ok 19 - completion appends marks and produces a certificate without altering the frozen original
+  ---
+  duration_ms: 446.332792
+  type: 'test'
+  ...
+# Subtest: real PDF byte ranges authenticate with an ephemeral operator key and fail after a byte changes
+ok 20 - real PDF byte ranges authenticate with an ephemeral operator key and fail after a byte changes
+  ---
+  duration_ms: 813.03825
+  type: 'test'
+  ...
+# Subtest: signature validation accepts supported scripts and rejects invalid input before recording a decision
+ok 21 - signature validation accepts supported scripts and rejects invalid input before recording a decision
+  ---
+  duration_ms: 11.92875
+  type: 'test'
+  ...
+# Subtest: empty or transparent signature images are rejected
+ok 22 - empty or transparent signature images are rejected
+  ---
+  duration_ms: 3.267333
+  type: 'test'
+  ...
+# Subtest: the scheduled worker rejects missing or incorrect credentials before touching PostgreSQL
+ok 23 - the scheduled worker rejects missing or incorrect credentials before touching PostgreSQL
+  ---
+  duration_ms: 1211.991083
+  type: 'test'
+  ...
+# Subtest: the platform maps API, worker, embedded page and health to the same packaged runtime
+ok 24 - the platform maps API, worker, embedded page and health to the same packaged runtime
+  ---
+  duration_ms: 7.576875
+  type: 'test'
+  ...
+# Subtest: restoring a changed amount preserves a separate change and rejects stale comparisons
+ok 25 - restoring a changed amount preserves a separate change and rejects stale comparisons
+  ---
+  duration_ms: 2.45325
+  type: 'test'
+  ...
+# Subtest: exact whitespace, Unicode, insertions and deletions reconstruct both versions
+ok 26 - exact whitespace, Unicode, insertions and deletions reconstruct both versions
+  ---
+  duration_ms: 1.567333
+  type: 'test'
+  ...
+# Subtest: 80k repeated content stays bounded, with isolated edits at opposite ends and an explicit block for large rewrites
+ok 27 - 80k repeated content stays bounded, with isolated edits at opposite ends and an explicit block for large rewrites
+  ---
+  duration_ms: 39.955875
+  type: 'test'
+  ...
+# Subtest: partial restore cannot exceed the draft size
+ok 28 - partial restore cannot exceed the draft size
+  ---
+  duration_ms: 0.224417
+  type: 'test'
+  ...
+# Subtest: authenticate raw webhook bytes and reject tampering and stale or future attempts
+ok 29 - authenticate raw webhook bytes and reject tampering and stale or future attempts
+  ---
+  duration_ms: 11.699709
+  type: 'test'
+  ...
+1..29
+# tests 29
+# suites 0
+# pass 29
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3785.257875

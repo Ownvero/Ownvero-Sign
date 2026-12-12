@@ -54,6 +54,12 @@ test("owner creates, requests approval and sends, separate browsers review and s
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await shot("fields");
   await page.getByRole("button", { name: "Request approval" }).click();
+  await expect(
+    page.getByText("Content and routing checks passed"),
+  ).toBeVisible();
+  await expect(page.locator("dialog .paper img")).toHaveCount(2);
+  await shot("review");
+  await page.getByRole("button", { name: "Lock and request approval" }).click();
   for (const reviewer of [true, false]) {
     if (!reviewer)
       await page.getByRole("button", { name: "Send for signature" }).click();
@@ -131,6 +137,8 @@ test("owner creates, requests approval and sends, separate browsers review and s
   ]) {
     await page.getByRole("link", { name, exact: true }).click();
     await page.getByRole("heading", { name, exact: true }).waitFor();
+    if (name === "Settings")
+      await page.getByText("Two-step sign-in", { exact: true }).waitFor();
     await shot(name.toLowerCase());
     if (name === "Agreements") {
       await page.getByRole("button", { name: "Calendar", exact: true }).click();

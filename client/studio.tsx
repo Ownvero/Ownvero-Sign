@@ -1,6 +1,7 @@
 import { Redline } from "./redline";
 import { revertChange } from "../shared/redline";
 import { Arrange } from "./arrange";
+import { Review } from "./review";
 import { Distribution } from "./distribution";
 import {
   useEffectEvent,
@@ -88,6 +89,7 @@ const bound = (v: number, max: number) =>
   Math.min(max, Math.max(0, Math.round(v * 200) / 200));
 export function Studio({ data, doc, refresh }: DocumentProps) {
   const [d, set] = useState(doc.draft),
+    [reviewing, review] = useState(false),
     [tab, choose] = useState("Write"),
     [preview, view] = useState<Blob | null>(null),
     [problem, warn] = useState(""),
@@ -395,23 +397,36 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
           label={approval ? "Request approval" : "Send for signature"}
           busy={busy}
           icon={<ArrowRight />}
-          action={() =>
-            void run(async () => {
-              if (!parties.length) {
-                change({ parties: [first] });
-                choose("Recipients");
-                return;
-              }
-              await save();
-              await api(path + "/route", {
-                revision: revision.current,
-                codes: parties.map((_, i) => codes[i] || ""),
-              });
-              await refresh();
-            })
-          }
+          action={() => {
+            if (!parties.length) {
+              change({ parties: [first] });
+              choose("Recipients");
+              return;
+            }
+            review(true);
+          }}
         />
       </header>
+      {reviewing && (
+        <Review
+          draft={d}
+          codes={codes}
+          mail={data.smtp}
+          back={(tab) => {
+            review(false);
+            if (tab) choose(tab);
+          }}
+          send={async (digest) => {
+            await save();
+            await api(path + "/route", {
+              revision: revision.current,
+              reviewed: digest,
+              codes: parties.map((_, i) => codes[i] || ""),
+            });
+            await refresh();
+          }}
+        />
+      )}
       {error}
       {saved && <output>{saved}</output>}
       <nav className="tabs">
@@ -691,6 +706,8 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                         <summary>Recipient security</summary>
                         <Input
                           label="Access code · 6+ characters"
+                          autoComplete="new-password"
+                          maxLength={64}
                           value={codes[i] || ""}
                           type="password"
                           onChange={(e) => {
@@ -1123,7 +1140,9 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
               body={d.body}
               disabled={busy}
               apply={(diff, index) =>
-                change({ body: revertChange(current.current.body, diff, index) })
+                change({
+                  body: revertChange(current.current.body, diff, index),
+                })
               }
             />
             <h3>Selected text · {version.draft.title}</h3>

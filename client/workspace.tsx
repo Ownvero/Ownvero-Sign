@@ -1,3 +1,4 @@
+import { NextActions, Starter, Welcome } from "./start";
 import { Security } from "./security";
 import { AgreementCalendar } from "./calendar";
 import { noticeStart } from "../shared/calendar";
@@ -5,6 +6,7 @@ import { LinkSSO } from "./oidc";
 import { Mailboxes } from "./mailboxes";
 import { useState, useEffect } from "react";
 import {
+  ShieldCheck,
   ArrowUpRight,
   ArrowRight,
   CalendarDays,
@@ -128,7 +130,8 @@ export function Workspace({
   const { documents, assets, user, tasks } = data,
     editable = user.role !== "viewer",
     home = section === "Home";
-  const [query, set] = useState(""),
+  const [guide, prepare] = useState<number>(),
+    [query, set] = useState(""),
     [filter, apply] = useState("All statuses"),
     [found, list] = useState(documents),
     [showCalendar, setCalendar] = useState(false),
@@ -232,6 +235,15 @@ export function Workspace({
         )}
       </VStack>
     );
+  const guided =
+    guide !== undefined && editable ? (
+      <Starter
+        initial={guide}
+        data={data}
+        open={open}
+        close={() => prepare(undefined)}
+      />
+    ) : null;
   const shelf = (
     <section className="shelf">
       {(home ? templates.slice(0, 3) : templates).map((d, i) => (
@@ -239,7 +251,7 @@ export function Workspace({
           type="button"
           className="sample"
           key={d.title}
-          onClick={() => start(d)}
+          onClick={() => prepare(i)}
           disabled={!editable}
         >
           <article data-colour={i % 3}>
@@ -268,6 +280,7 @@ export function Workspace({
           Editable starting points for your own review. Replace the variables
           and check the terms before sending.
         </p>
+        {guided}
         {shelf}
         <h2>Workspace library</h2>
         {error}
@@ -307,6 +320,46 @@ export function Workspace({
         )}
       </VStack>
     );
+  if (home && editable && !documents.length)
+    return (
+      <VStack gap={6}>
+        {guided}
+        <Welcome
+          data={data}
+          guide={() => prepare(0)}
+          blank={() => start(draftSchema.parse({ title: "Untitled document" }))}
+        />
+        <section>
+          <header className="line">
+            <h2>Start from a template</h2>
+            <button
+              type="button"
+              className="text"
+              onClick={() => go("Templates")}
+            >
+              All templates <ArrowRight />
+            </button>
+          </header>
+          {shelf}
+        </section>
+        <section className="private-note">
+          <ShieldCheck />
+          <section>
+            <b>
+              {user.mfa ? "Two-step sign-in enabled" : "Protect your account"}
+            </b>
+            <p>
+              {user.mfa
+                ? "Keep your recovery codes somewhere safe."
+                : "Add an authenticator before you start handling private documents."}
+            </p>
+          </section>
+          <button className="text" type="button" onClick={() => go("Settings")}>
+            Security settings <ArrowRight />
+          </button>
+        </section>
+      </VStack>
+    );
   const times = completed.filter((d) => d.sent && d.completed);
   const sent = documents.filter((d) => d.sent).length;
   return (
@@ -338,20 +391,9 @@ export function Workspace({
               </button>
             ))}
           </section>
-          {editable && (
-            <section>
-              <header className="line">
-                <h2>Start from a template</h2>
-                <button
-                  type="button"
-                  className="text"
-                  onClick={() => go("Templates")}
-                >
-                  All templates <ArrowRight />
-                </button>
-              </header>
-              {shelf}
-            </section>
+          {guided}
+          {filter === "All statuses" && (
+            <NextActions data={data} open={open} guide={() => prepare(0)} />
           )}
         </>
       )}
@@ -553,7 +595,7 @@ export function Workspace({
               </Empty>
             )}
           </section>
-          {(home || section === "Agreements") && (
+          {section === "Agreements" && (
             <section>
               <header className="line">
                 <h2>Upcoming deadlines</h2>

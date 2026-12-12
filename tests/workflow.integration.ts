@@ -37,6 +37,8 @@ test("freeze, approve, send, sign concurrently, reject replay and renew without 
   });
   const { id } = await sender("documents", { draft }),
     path = "documents/" + id;
+  await sender(path + "/route", { revision: 1, reviewed: "0".repeat(64) }, 409);
+  assert.equal((await sender(path)).status, "Draft");
   await sender(path + "/route", { revision: 1 });
   const doc = await sender(path);
   assert.equal(doc.status, "In review");

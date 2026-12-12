@@ -74,9 +74,13 @@ async function send(db: DB, d: Doc, actor: string) {
   await webhook(db, d.id, "sent");
 }
 export async function route(db: DB, d: Doc, actor: string, body: unknown) {
-  const { revision, codes } = z
+  const { revision, codes, reviewed } = z
     .object({
       revision: z.int(),
+      reviewed: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
       codes: z.array(z.string().max(64)).default([]),
     })
     .parse(body);
@@ -87,7 +91,13 @@ export async function route(db: DB, d: Doc, actor: string, body: unknown) {
   );
   await db.query("delete from forms where doc=$1", [d.id]);
   const { bytes, pages } = await render(compile(d.draft));
-  validateReady(d.draft, pages, await mailAvailable(db, d.org));
+  validateReady(d.draft, pages, await mailAvailable(db, d.org), codes);
+  if (reviewed)
+    check(
+      sha(bytes) === reviewed,
+      "The document no longer matches the preview. Reopen it and review again.",
+      409,
+    );
   const digest = sha(bytes),
     binding = commitment(d.id, digest, d.draft),
     review = d.draft.parties.some((p) => p.role === "approver");

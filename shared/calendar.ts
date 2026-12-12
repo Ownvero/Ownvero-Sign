@@ -21,7 +21,7 @@ function valid(value: string) {
 }
 
 // Terms and tasks are civil dates. Use midnight UTC for arithmetic only.
-export function noticeStart({ end, notice }: Terms) {
+export function noticeStart({ end, notice }: Pick<Terms, "end" | "notice">) {
   if (!valid(end) || !Number.isInteger(notice) || notice < 1 || notice > 3650)
     return "";
   const date = new Date(end);

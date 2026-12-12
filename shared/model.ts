@@ -167,23 +167,71 @@ export function compile(d: Draft) {
     footer: substitute(d.footer),
   };
 }
-export function validateReady(d: Draft, pages: number, smtp: boolean) {
+export type DraftIssue = {
+  tab: "Write" | "Recipients" | "Fields" | "Terms" | "Pricing";
+  block: boolean;
+  message: string;
+};
+export function blockers(
+  d: Draft,
+  pages: number,
+  smtp: boolean,
+  codes: string[] = [],
+) {
+  const problems: DraftIssue[] = [];
+  const block = (tab: DraftIssue["tab"], message: string) => {
+    if (!problems.some((v) => v.message === message))
+      problems.push({ tab, block: true, message });
+  };
   const c = compile(d);
-  if (
-    !c.body.trim() ||
-    [c.title, c.body, c.header, c.footer].some((s) => /{{|}}/.test(s))
-  )
-    throw new RangeError("Complete the document and fill every variable.");
+  if (!c.title.trim() || !c.body.trim())
+    block("Write", "Add a title and document content.");
+  const vars = Array.from(
+    new Set(
+      Array.from(
+        [c.title, c.body, c.header, c.footer].join(" ").matchAll(/{{(\w+)}}/g),
+        (v) => v[1],
+      ),
+    ),
+  );
+  if (vars.length)
+    block(
+      "Write",
+      "Fill in " +
+        vars.slice(0, 6).join(", ") +
+        (vars.length > 6 ? " and " + (vars.length - 6) + " more" : "") +
+        ".",
+    );
+  else if ([c.title, c.body, c.header, c.footer].some((s) => /{{|}}/.test(s)))
+    block("Write", "Check the variable and conditional clause brackets.");
   if (!d.parties.some((p) => p.role === "signer"))
-    throw new RangeError("Add at least one signer.");
-  if (new Set(d.parties.map((p) => p.email)).size !== d.parties.length)
-    throw new RangeError("Each recipient needs a distinct email.");
-  for (const p of d.parties) {
-    if (!p.name || !z.email().safeParse(p.email).success)
-      throw new RangeError("Enter each recipient’s name and email.");
+    block("Recipients", "Add a signer.");
+  const seen = new Set<string>();
+  for (const [i, p] of d.parties.entries()) {
+    const email = p.email.trim().toLowerCase();
+    if (!p.name.trim() || !z.email().safeParse(email).success)
+      block(
+        "Recipients",
+        "Complete recipient " + (i + 1) + "’s name and email.",
+      );
+    if (email && seen.has(email))
+      block("Recipients", "Use a different email for each recipient.");
+    seen.add(email);
     if ((p.otp || p.role === "copy") && !smtp)
-      throw new RangeError(
-        "Configure SMTP for email codes and copy recipients.",
+      block(
+        "Recipients",
+        "Connect a mailbox for copy recipients or email codes.",
+      );
+    if (
+      p.role !== "copy" &&
+      codes[i] &&
+      (codes[i].trim().length < 6 ||
+        codes[i].length > 64 ||
+        codes[i].trim() !== codes[i])
+    )
+      block(
+        "Recipients",
+        "Use 6–64 characters without leading or trailing spaces for access codes.",
       );
   }
   for (const [i, f] of d.fields.entries()) {
@@ -191,19 +239,51 @@ export function validateReady(d: Draft, pages: number, smtp: boolean) {
       f.page > pages ||
       !["signer", "witness"].includes(d.parties[f.party]?.role)
     )
-      throw new RangeError(
-        "Assign every field to a signer or witness on a valid page.",
+      block(
+        "Fields",
+        "Assign field " +
+          (i + 1) +
+          " to a signer or witness on an existing page.",
       );
     if (
       f.when !== -1 &&
       (f.when >= i ||
-        d.fields[f.when].type !== "checkbox" ||
+        d.fields[f.when]?.type !== "checkbox" ||
         d.fields[f.when].party !== f.party)
     )
-      throw new RangeError("Use an earlier checkbox for the same recipient.");
-    if (["dropdown", "radio"].includes(f.type) && !f.options.trim())
-      throw new RangeError("Add field choices.");
+      block("Fields", "Use an earlier checkbox for the same recipient.");
+    if (
+      ["dropdown", "radio"].includes(f.type) &&
+      f.options.split(",").some((o) => !o.trim())
+    )
+      block("Fields", "Add non-empty field choices.");
+    if (
+      d.fields
+        .slice(0, i)
+        .some(
+          (a) =>
+            a.page === f.page &&
+            Math.min(a.x + a.w, f.x + f.w) - Math.max(a.x, f.x) > 1e-6 &&
+            Math.min(a.y + a.h, f.y + f.h) - Math.max(a.y, f.y) > 1e-6,
+        )
+    )
+      block(
+        "Fields",
+        "Fields overlap on page " + f.page + ". Move them apart.",
+      );
   }
+  if (d.terms.end && d.terms.effective > d.terms.end)
+    block("Terms", "The end date is before the effective date.");
+  return problems;
+}
+export function validateReady(
+  d: Draft,
+  pages: number,
+  smtp: boolean,
+  codes: string[] = [],
+) {
+  const [first] = blockers(d, pages, smtp, codes);
+  if (first) throw new RangeError(first.message);
 }
 export type Status =
   | "Draft"

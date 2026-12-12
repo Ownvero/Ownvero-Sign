@@ -1,0 +1,91 @@
+# Operating PACTORA V2
+
+Use an isolated installation for evaluation. Keep public ingress and real customer records disabled pending the release review. PACTORA stores documents, evidence, sessions and queued work in PostgreSQL. A persistent Node process serves the web client and API and checks the queue every ten seconds. Document rendering needs the bundled fonts in the application working directory.
+
+## Start an isolated Compose installation
+
+Use a Docker Engine with a current Compose implementation supporting inline config content. The database image is PostgreSQL 17. The application image builds TypeScript and Vite with Node 22.23.4 and runs as the unprivileged Node user. The application role owns its dedicated database without being a PostgreSQL superuser. The database has no published host port. The application listens on host loopback port 4317 and has a separate outbound network for optional integrations.
+
+From the repository root, create a new private environment file. The following command refuses to overwrite one. Imported shell variables can take precedence over this file. Use a clean shell for a separate installation.
+
+```sh
+(
+  set -euC
+  umask 077
+  {
+    for name in POSTGRES_PASSWORD APP_DB_PASSWORD SECRET SETUP_KEY
+    do
+      value=$(openssl rand -hex 32)
+      printf '%s=%s\n' "$name" "$value"
+    done
+    printf 'APP_URL=http://127.0.0.1:4317\n'
+  } > .env
+)
+docker compose config --quiet
+docker compose up --build -d --wait
+curl --fail http://127.0.0.1:4317/health
+```
+
+Open [the local application](http://127.0.0.1:4317) and create the first workspace using the setup key. Use the exact configured origin. Clear `SETUP_KEY` once provisioned and recreate the app with `docker compose up -d --force-recreate app`. While configured, that shared key authorises creation of additional workspaces. Invitations remain separate.
+
+The PostgreSQL image creates the role and password only when initialising an empty data volume. Editing the file later will not rotate database credentials. Coordinate password changes with the database administrator. Keep `SECRET` stable. It protects stored secrets, signing links, routing commitments and the evidence signing key. Losing it can prevent validation and decryption. Retain it separately in a protected recovery vault. Pin public verification material outside this installation. Never publish the resolved Compose configuration, logs containing recipient links or unredacted backups.
+
+## Configuration
+
+- `APP_URL` is the exact browser origin without a trailing slash. Outside loopback, terminate TLS on a separately secured reverse proxy and configure an HTTPS origin. Keep the backend private. Test proxy headers, client attribution, request size and rate limits before exposure. Check `GET /health` for database connectivity. It does not test SMTP or signing keys.
+- `SMTP_URL` and `MAIL_FROM` together enable email delivery. Use an authenticated TLS mailbox with URL-encoded credentials. A typical URL has the form `smtps://user:password@smtp.example.org:465`. Leave both unset for manual link sharing. Loopback URLs do not work for remote recipients. Test reminders and delivery retries against an isolated mail sink before using live credentials. A successful SMTP submission cannot confirm inbox receipt.
+- `WEBHOOK_URL` and `WEBHOOK_SECRET` enable outbound notifications. Use a dedicated HTTPS endpoint and separate random secret. Consumers must check signatures and timestamps and deduplicate delivery IDs.
+- `SEAL_PATH` must refer to a readable PKCS#12 file **inside** the application container. Mount a secret from outside the repository using a private Compose override, for example a read-only file at `/run/secrets/operator.p12`. Grant the container's Node user read access to the file. Provide `SEAL_PASSWORD` separately. See [PDF verification](PDF.md). No certificate is bundled.
+- Compose uses a named PostgreSQL data volume. Protect the host and encrypted storage, restrict Docker control privileges and use network isolation. The outbound network permits egress. An operator must restrict egress for a private deployment.
+- For a standalone long-running Node installation use `npm ci`, `npm run build`, then `npm start` from the repository root. Provide a private `DATABASE_URL`, `SECRET`, `APP_URL` and initial `SETUP_KEY`. The standalone listener defaults to loopback. Apply the same origin and transport controls to externally hosted PostgreSQL. The schema initialiser requires DDL privileges on the application schema.
+
+## Backup
+
+Create a new directory outside the project on encrypted storage for each snapshot. The scripts require PostgreSQL 17 client tools, POSIX shell utilities and either sha256sum or shasum. Supply standard libpq `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` and protected credentials, such as a mode-0600 password file. Set `PGDATABASE` to a database name only. The scripts do not load .env. Use a role with full read access to all application tables.
+
+```sh
+umask 077
+export PGDATABASE=pactora
+scripts/backup.sh "/private-backups/pactora-$(date -u +%Y%m%dT%H%M%SZ)"
+```
+
+With Compose, run the same backup against the private database network. Replace the host storage path with an existing private directory. The temporary archive is created inside the database container. After verifying the host copy, remove only the transferred archive files from that container under the operator's retention procedures.
+
+```sh
+set -eu
+umask 077
+snapshot="pactora-$(date -u +%Y%m%dT%H%M%SZ)"
+destination="/private-backups/$snapshot"
+test ! -e "$destination"
+docker compose exec -T db sh -c '
+  export PGHOST=127.0.0.1 PGUSER=pactora PGDATABASE=pactora PGPASSWORD="$APP_DB_PASSWORD"
+  sh /opt/pactora/backup.sh "$1"
+' sh "/tmp/$snapshot"
+docker compose cp "db:/tmp/$snapshot" "$destination"
+(cd "$destination" && sha256sum -c SHA256SUMS)
+```
+
+The backup uses a PostgreSQL exported snapshot shared by pg_dump and the table manifest. For each public table it hashes each row's UTF-8 JSONB text, sorts the hexadecimal hashes, then SHA-256 hashes their concatenation. It records row counts and aggregate hashes without printing document contents. Both scanning and hashing large tables cost CPU, memory and I/O. Monitor long snapshots. Benchmark on representative sizes, set a recovery target, schedule protected copies and test restoration regularly. Store authenticated checksums separately. The dump is private plaintext data and a local checksum cannot detect replacement of both the archive and its checksum list.
+
+Separately preserve deployment configuration, exact release, `SECRET`, operator key and certificate chain, verification anchors and any separate V1 archive. PostgreSQL logical backups do not preserve external secrets or cluster roles.
+
+## Restore and rollback
+
+1. Take the application and delivery workers offline in the isolated recovery environment. Block network egress. Restored jobs, sessions and recipient links can remain active. Restore only trusted dumps after authenticating their checksums.
+2. Provision a fresh empty database with the intended role as owner and the same PostgreSQL major version. Point libpq at that isolated cluster and verify its address. Set `PGUSER` to the application owner. Never target the source or an existing installation.
+3. Run the restore with explicit name confirmation. The script refuses a nonempty target, checks file hashes and restores in one transaction without restoring ownership or ACLs. It then matches counts and row digests against the backup. A mismatch after commit requires a new recovery database. Keep the failed one offline for investigation.
+
+```sh
+export PGDATABASE=pactora_restore
+scripts/restore.sh /private-backups/SELECTED_SNAPSHOT pactora_restore
+scripts/backup.sh --manifest
+```
+
+4. Reapply role grants separately. Restore the matching secrets and verify sampled PDFs, audit chains and detached proofs independently. Review pending deliveries, sessions and expiry before enabling workers. Validate a private login and the health endpoint. For legacy records also follow [migration reconciliation](MIGRATION.md).
+5. For upgrades, retain the previous release and verified backup, test the new image on an isolated copy, and run recovery checks before changing traffic. If recovery is required, switch the previous release to the verified clean restore with the corresponding key set. Retain the failed copy for reconciliation. Avoid dropping volumes or overwriting data. Separate approval is required for a production cutover.
+
+## Local verification on 12 December 2026
+
+PostgreSQL 17.3 restored an isolated test database into a previously empty target. All 15 public table counts and digests matched. The snapshot included five documents, three decisions, sixteen audit events, and one completed PDF with certificate and proof. PostgreSQL independently recomputed the stored source and final PDF fingerprints without a mismatch. The compiled application verified its proofs and all sixteen events against the restored copy in a read-only transaction. A changed manifest, existing backup path, mismatched confirmation and second restore to a populated database all failed safely.
+
+A separate production-dependency install with Node 22.23.4 served the compiled client and database health endpoint on loopback and refused anonymous workspace access. Docker Compose 5.8.1 accepted the configuration. The Docker daemon was unavailable, so the actual Linux image, first-start role creation, container health checks and network isolation remain unverified.

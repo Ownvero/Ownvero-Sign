@@ -1,0 +1,69 @@
+services:
+  db:
+    image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pactora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a unique database administrator password}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set a separate hex password for the application role}
+    volumes:
+      - database:/var/lib/postgresql/data
+    configs:
+      - source: database_role
+        target: /docker-entrypoint-initdb.d/10-role.sql
+      - source: backup
+        target: /opt/pactora/backup.sh
+      - source: restore
+        target: /opt/pactora/restore.sh
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$${APP_DB_PASSWORD}\" psql -Xw -h 127.0.0.1 -U pactora -d pactora -c 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [private, outbound]
+    ports:
+      - "127.0.0.1:4317:4317"
+    environment:
+      DATABASE_URL: postgresql://pactora:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@db:5432/pactora
+      SECRET: ${SECRET:?Set a stable 32-byte hex secret}
+      APP_URL: ${APP_URL:-http://127.0.0.1:4317}
+      SETUP_KEY: ${SETUP_KEY:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      WEBHOOK_URL: ${WEBHOOK_URL:-}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      SEAL_PATH: ${SEAL_PATH:-}
+      SEAL_PASSWORD: ${SEAL_PASSWORD:-}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    stop_grace_period: 45s
+
+networks:
+  private:
+    internal: true
+  outbound:
+volumes:
+  database:
+configs:
+  database_role:
+    content: |
+      \getenv password APP_DB_PASSWORD
+      CREATE ROLE pactora LOGIN PASSWORD :'password';
+      ALTER DATABASE pactora OWNER TO pactora;
+  backup:
+    file: ./scripts/backup.sh
+  restore:
+    file: ./scripts/restore.sh

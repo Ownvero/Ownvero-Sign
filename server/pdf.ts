@@ -1,0 +1,173 @@
+import { PDFDocument, type PDFPage } from "pdf-lib";
+import type { Draft } from "../shared/model.js";
+import {
+  accent,
+  contentWidth,
+  documentFonts,
+  ink,
+  paint,
+  rule,
+  sheet,
+  textSheet,
+  tint,
+  validateText,
+  wrap,
+} from "./pdf-layout.js";
+
+import { imageLoader } from "./pdf-images.js";
+
+type Composition = Pick<
+  Draft,
+  "body" | "title" | "header" | "footer" | "images"
+>;
+const margin = sheet.margin;
+const maxPages = 100;
+
+export async function render(
+  draft: Composition,
+): Promise<{ bytes: Buffer; pages: number }> {
+  if (draft.body.length > 100000)
+    throw new RangeError("Keep the document below 100,000 characters.");
+  validateText(draft.title);
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  doc.setTitle(draft.title);
+  doc.setCreator("PACTORA");
+  const fonts = await documentFonts(doc);
+  const image = imageLoader(doc);
+  let page: PDFPage | undefined;
+  let top = sheet.top;
+  function checkPage() {
+    if (doc.getPageCount() >= maxPages)
+      throw new RangeError("Keep the document to 100 pages or fewer.");
+  }
+  function room(height: number) {
+    if (height > sheet.bottom - sheet.top)
+      throw new RangeError("Split this row into shorter entries.");
+    if (!page || top + height > sheet.bottom) {
+      checkPage();
+      page = textSheet(doc, fonts, draft.header, draft.footer);
+      top = sheet.top;
+    }
+    return page;
+  }
+  function paragraph(text: string, level = 4, markup = true) {
+    const size = [24, 19, 15, 12, 10.5][level];
+    const leading = size * 1.5;
+    const lines = wrap(text, fonts, size, contentWidth, level < 4, markup);
+    if (level < 4 && top !== sheet.top) top += 8;
+    for (const [i, line] of lines.entries()) {
+      const target = room(
+        leading + (level < 4 || (!i && lines.length > 1) ? 20 : 0),
+      );
+      paint(target, line, margin, top, size, level === 3 ? accent : ink);
+      top += leading;
+    }
+    top += level === 0 ? 16 : 6;
+  }
+  function cells(values: string[], table: boolean, heading = false) {
+    if (values.length > 8)
+      throw new RangeError("Use up to eight columns per row.");
+    const width = contentWidth / values.length;
+    const size = table ? 9 : 10.5;
+    const rows = values.map((value) =>
+      wrap(value, fonts, size, width - 18, heading, true),
+    );
+    const leading = size * 1.5;
+    const height = 14 + Math.max(...rows.map((row) => row.length)) * leading;
+    const target = room(height);
+    if (heading)
+      target.drawRectangle({
+        x: margin,
+        y: sheet.height - top - height,
+        width: contentWidth,
+        height,
+        color: tint,
+      });
+    for (const [column, lines] of rows.entries()) {
+      lines.forEach((line, i) => {
+        paint(
+          target,
+          line,
+          margin + column * width + (table ? 9 : 0),
+          top + 6 + i * leading,
+          size,
+          heading ? accent : ink,
+        );
+      });
+    }
+    top += height;
+    if (table) rule(target, top);
+  }
+  const lines = draft.body.split(/\r?\n/).map((s) => s.trim());
+  const first = lines.find(Boolean) ?? "";
+  if (
+    !first.startsWith("[page:") &&
+    first.replace(/^#+\s+/, "") !== draft.title
+  )
+    paragraph(draft.title, 0, false);
+  let table = false;
+  for (const line of lines) {
+    const isRow = line.startsWith("|") && line.endsWith("|") && line.length > 2;
+    if (isRow) {
+      const values = line.slice(1, -1).split("|");
+      if (!values.every((cell) => /^\s*:?-{3,}:?\s*$/.test(cell)))
+        cells(values, true, !table);
+      table = true;
+      continue;
+    }
+    if (table) {
+      top += 12;
+      table = false;
+    }
+    if (!line) {
+      top += 7;
+      continue;
+    }
+    if (line === "---") {
+      page = undefined;
+      top = sheet.top;
+      continue;
+    }
+    const graphic = /^\[(image|page):(\d+)\]$/.exec(line);
+    if (graphic) {
+      const asset = await image(draft.images[Number(graphic[2])]);
+      if (graphic[1] === "page") {
+        checkPage();
+        const { width, height } = asset.scaleToFit(sheet.height, sheet.height);
+        if (Math.min(width, height) < 150)
+          throw new RangeError("The page is too narrow to use as a document.");
+        doc
+          .addPage([width, height])
+          .drawImage(asset, { x: 0, y: 0, width, height });
+        page = undefined;
+        top = sheet.top;
+      } else {
+        const { width, height } = asset.scaleToFit(
+          Math.min(contentWidth, asset.width),
+          Math.min(355, asset.height),
+        );
+        const target = room(height);
+        target.drawImage(asset, {
+          x: margin + (contentWidth - width) / 2,
+          y: sheet.height - top - height,
+          width,
+          height,
+        });
+        top += height + 12;
+      }
+      continue;
+    }
+    if (line.includes(" || ")) {
+      cells(line.split(" || "), false);
+      continue;
+    }
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
+    if (heading) paragraph(heading[2], heading[1].length);
+    else paragraph(line.replace(/^[-*] /, "• "));
+  }
+  if (!doc.getPageCount()) throw new RangeError("Add a page before sending.");
+  return { bytes: Buffer.from(await doc.save()), pages: doc.getPageCount() };
+}
+
+export { complete, validateMark } from "./pdf-completion.js";
+export { validateText } from "./pdf-layout.js";

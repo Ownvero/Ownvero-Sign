@@ -1,0 +1,559 @@
+import { randomInt } from "node:crypto";
+import type { Express } from "express";
+import { z } from "zod";
+import {
+  compile,
+  consent,
+  draftSchema,
+  validateReady,
+  termsSchema,
+  type User,
+} from "../shared/model.js";
+import { member, respond } from "./auth.js";
+import {
+  check,
+  decisions,
+  equal,
+  getDoc,
+  link,
+  log,
+  mac,
+  one,
+  pending,
+  random,
+  rows,
+  sha,
+  smtp,
+  tx,
+  type DB,
+  type Doc,
+  type Decision,
+} from "./db.js";
+import { render, complete, validateMark, validateText } from "./pdf.js";
+import { commitment, proof, verifyFiles } from "./evidence.js";
+import { enqueue, notify, webhook } from "./jobs.js";
+export async function links(db: DB, d: Doc, u: User) {
+  if (u.role === "viewer" || d.expires <= new Date()) return [];
+  return (await decisions(db, d.id)).flatMap((r) =>
+    r.nonce ? [{ index: r.idx, url: link(r.nonce) }] : [],
+  );
+}
+const pdf = (bytes: Buffer, filename: string) => ({
+  bytes,
+  filename: filename + ".pdf",
+  mime: "application/pdf",
+});
+const live = (d: Doc) =>
+  ["In review", "In progress"].includes(d.status) && d.expires > new Date();
+async function activate(db: DB, d: Doc) {
+  const all = await decisions(db, d.id);
+  for (const i of pending(d, all)) {
+    if (all.find((r) => r.idx === i)?.nonce) continue;
+    const nonce = random();
+    await db.query("update decisions set nonce=$1 where doc=$2 and idx=$3", [
+      nonce,
+      d.id,
+      i,
+    ]);
+    await notify(db, d, i, nonce);
+  }
+}
+async function send(db: DB, d: Doc, actor: string) {
+  await db.query(
+    `update docs set status='In progress',sent=now(),updated=now(),next_reminder=now()+make_interval(days=>nullif($2,0)) where id=$1`,
+    [d.id, d.draft.remind],
+  );
+  await log(db, d.id, actor, "Sent", d.digest);
+  await activate(db, d);
+  await webhook(db, d.id, "sent");
+}
+export async function route(db: DB, d: Doc, actor: string, body: unknown) {
+  const { revision, codes } = z
+    .object({
+      revision: z.int(),
+      codes: z.array(z.string().max(64)).default([]),
+    })
+    .parse(body);
+  check(
+    d.status === "Draft" && revision === d.revision,
+    "This draft changed",
+    409,
+  );
+  const { bytes, pages } = await render(compile(d.draft));
+  validateReady(d.draft, pages, smtp);
+  const digest = sha(bytes),
+    binding = commitment(d.id, digest, d.draft),
+    review = d.draft.parties.some((p) => p.role === "approver");
+  for (const [i, p] of d.draft.parties.entries()) {
+    validateText(p.name);
+    if (p.role === "copy") continue;
+    const code = codes[i];
+    check(
+      !code || code.length >= 6,
+      "Use at least six characters for each access code",
+      400,
+    );
+    await db.query("insert into decisions(doc,idx,code) values($1,$2,$3)", [
+      d.id,
+      i,
+      code ? mac(d.id + ":" + i + ":" + code) : null,
+    ]);
+  }
+  await db.query(
+    `update docs set source=$2,digest=$3,commitment=$4,expires=now()+make_interval(days=>$5),status=$6,updated=now() where id=$1`,
+    [
+      d.id,
+      bytes,
+      digest,
+      binding,
+      d.draft.days,
+      review ? "In review" : "In progress",
+    ],
+  );
+  d.digest = digest;
+  await log(db, d.id, actor, "Locked", binding);
+  if (review) {
+    await log(db, d.id, actor, "Review requested", digest);
+    await activate(db, d);
+  } else await send(db, d, actor);
+}
+async function finalise(db: DB, d: Doc, all: Decision[], chain: string) {
+  const participants = all.map((r) => ({
+    ...d.draft.parties[r.idx],
+    at: r.at!.toISOString(),
+    mark: r.mark,
+  }));
+  const fields = d.draft.fields.flatMap((f, i) => {
+    const r = all.find((r) => r.idx === f.party)!;
+    if (f.when >= 0 && r.answers[f.when] !== "true") return [];
+    const value = f.type === "signature" ? r.mark : r.answers[i];
+    return value
+      ? [
+          {
+            ...f,
+            value:
+              f.type === "attachment"
+                ? "Attachment " + sha(value).slice(0, 16)
+                : value,
+          },
+        ]
+      : [];
+  });
+  const { bytes, certificate, sealed } = await complete(d.source, {
+    id: d.id,
+    title: compile(d.draft).title,
+    digest: d.digest,
+    chain,
+    consent,
+    participants,
+    fields,
+  });
+  await log(db, d.id, "PACTORA", "Completed", sha(bytes));
+  const evidence = await proof(db, d, bytes, certificate);
+  await db.query(
+    `update docs set final=$2,certificate=$3,proof=$4,sealed=$5,fingerprint=$6,status='Completed',completed=clock_timestamp(),updated=clock_timestamp() where id=$1`,
+    [d.id, bytes, certificate, evidence, sealed, sha(bytes)],
+  );
+  for (const p of d.draft.parties)
+    await enqueue(
+      db,
+      d.id,
+      p.email,
+      "Completed copy",
+      "The completed agreement is attached.",
+    );
+  await webhook(db, d.id, "completed");
+}
+async function validateAnswers(d: Doc, index: number, raw: unknown) {
+  const input = z.record(z.string(), z.string()).parse(raw);
+  const answers: Record<string, string> = {};
+  for (const [i, f] of d.draft.fields.entries()) {
+    if (
+      f.party !== index ||
+      f.type === "signature" ||
+      (f.when >= 0 && answers[f.when] !== "true")
+    )
+      continue;
+    const value = input[i]?.trim() || "";
+    check(
+      !f.required || (value && !(f.type === "checkbox" && value !== "true")),
+      "Complete required fields",
+      400,
+    );
+    if (!value) continue;
+    if (f.type === "attachment") {
+      check(
+        /^data:image\/(png|jpeg);base64,/.test(value),
+        "Use a PNG or JPEG attachment",
+        400,
+      );
+      await validateMark(value);
+    } else {
+      check(
+        value.length <= 160 && !/[\n\r]/.test(value),
+        "Limit answers to 160 characters",
+        400,
+      );
+      validateText(value);
+      if (f.type === "number")
+        check(/^-?\d+(\.\d+)?$/.test(value), "Enter a number", 400);
+      if (f.type === "date") z.iso.date().parse(value);
+      if (f.type === "checkbox") z.enum(["true", "false"]).parse(value);
+      if (f.type === "radio" || f.type === "dropdown")
+        check(
+          f.options
+            .split(",")
+            .map((s) => s.trim())
+            .includes(value),
+          "Invalid choice",
+          400,
+        );
+    }
+    answers[i] = value;
+  }
+  check(
+    Object.keys(input).every(
+      (k) => Object.hasOwn(answers, k) || input[k] === "",
+    ),
+    "Unassigned field",
+    400,
+  );
+  return answers;
+}
+async function recipient(
+  db: DB,
+  action: string,
+  body: Record<string, unknown>,
+) {
+  const [nonce, tag] = z
+    .string()
+    .regex(/^[\w-]{43}\.[\w-]{43}$/)
+    .parse(body.token)
+    .split(".");
+  const gone = "This link is unavailable, expired or already used.";
+  check(equal(tag, mac("sign:" + nonce)), gone, 410);
+  const d = await one<Doc>(
+    db,
+    "select * from docs where id=(select doc from decisions where nonce=$1) for update",
+    [nonce],
+  );
+  check(d && live(d), gone, 410);
+  const all = await decisions(db, d.id),
+    r = all.find((x) => x.nonce === nonce);
+  check(r && !r.at && pending(d, all).includes(r.idx), gone, 410);
+  const p = d.draft.parties[r.idx];
+  check(r.attempts < 6, "Request a fresh link from the sender", 429);
+  if (action === "challenge") return { code: !!r.code, otp: p.otp };
+  if (action === "otp") {
+    check(
+      p.otp &&
+        smtp &&
+        (!r.requested || Date.now() - r.requested.getTime() > 60000),
+      "Wait a minute before requesting another code",
+      429,
+    );
+    const code = randomInt(100000, 1000000).toString();
+    await db.query(
+      "update decisions set otp=$2,valid=now()+interval '10 minutes',requested=now() where nonce=$1",
+      [nonce, mac(nonce + code)],
+    );
+    await enqueue(
+      db,
+      d.id,
+      p.email,
+      "Verification code",
+      "Your one-time code is " + code + ". It expires in 10 minutes.",
+    );
+    return { ok: true };
+  }
+  if (
+    (r.code &&
+      !equal(
+        r.code,
+        mac(d.id + ":" + r.idx + ":" + String(body.code || "")),
+      )) ||
+    (p.otp &&
+      (!r.otp ||
+        r.valid <= new Date() ||
+        !equal(r.otp, mac(nonce + String(body.otp || "")))))
+  ) {
+    await db.query("update decisions set attempts=attempts+1 where nonce=$1", [
+      nonce,
+    ]);
+    return { denied: true };
+  }
+  verifyFiles(d);
+  if (action === "open")
+    return {
+      name: p.name,
+      title: compile(d.draft).title,
+      role: p.role,
+      digest: d.digest,
+      fields: d.draft.fields
+        .map((f, index) => ({ ...f, index }))
+        .filter((f) => f.party === r.idx),
+      note: d.draft.note,
+      expires: d.expires,
+    };
+  if (action === "file") return pdf(d.source, "review");
+  if (action === "decline") {
+    await db.query(
+      "update docs set status='Declined',updated=now() where id=$1",
+      [d.id],
+    );
+    await db.query("update decisions set nonce=null where doc=$1", [d.id]);
+    await log(
+      db,
+      d.id,
+      p.email,
+      "Declined",
+      z.string().trim().min(1).max(300).parse(body.reason),
+    );
+    return { status: "Declined" };
+  }
+  check(action === "act", "Unknown action", 404);
+  check(body.consent === consent, "Consent is required", 400);
+  check(body.digest === d.digest, "Document changed", 409);
+  const mark = z.string().parse(body.mark);
+  await validateMark(mark);
+  const answers = await validateAnswers(d, r.idx, body.answers);
+  const at = new Date();
+  await db.query(
+    "update decisions set mark=$2,answers=$3,at=$4,nonce=null,otp=null,code=null where nonce=$1",
+    [nonce, mark, answers, at],
+  );
+  const chain = await log(
+    db,
+    d.id,
+    p.email,
+    p.role === "approver"
+      ? "Approved"
+      : p.role === "witness"
+        ? "Witnessed"
+        : "Signed",
+    JSON.stringify({
+      digest: d.digest,
+      consent,
+      at,
+      mark: sha(mark),
+      answers: sha(JSON.stringify(answers)),
+      auth: [
+        r.code ? "access code" : "",
+        p.otp ? "email OTP" : "",
+        "personal link",
+      ].filter(Boolean),
+    }),
+  );
+  const updated = await decisions(db, d.id),
+    next = pending(d, updated);
+  if (!next.length) await finalise(db, d, updated, chain);
+  else if (
+    p.role === "approver" &&
+    d.draft.parties[next[0]].role !== "approver"
+  ) {
+    await db.query(
+      "update docs set status='Approved',updated=now() where id=$1",
+      [d.id],
+    );
+    const owner = await one(db, "select email from members where id=$1", [
+      d.owner,
+    ]);
+    await enqueue(
+      db,
+      d.id,
+      owner.email,
+      "Approved",
+      d.draft.title + " is ready to send.",
+    );
+  } else await activate(db, d);
+  return { status: next.length ? "Recorded" : "Completed" };
+}
+export function workflow(app: Express) {
+  app.post(
+    "/api/preview",
+    member("edit", async (_db, _u, req) =>
+      pdf(
+        (await render(compile(draftSchema.parse(req.body)))).bytes,
+        "preview",
+      ),
+    ),
+  );
+  app.post("/api/recipient/:action", async (req, res) => {
+    const data = await tx((db) =>
+      recipient(db, String(req.params.action), req.body),
+    );
+    if ("denied" in data)
+      return res.status(403).json({ error: "Invalid or expired code" });
+    respond(res, data);
+  });
+  app.get(
+    "/api/documents/:id/file/:kind",
+    member("read", async (db, u, req) => {
+      const d = await getDoc(db, u, z.uuid().parse(req.params.id));
+      verifyFiles(d);
+      const kind = z
+        .enum(["source", "final", "certificate", "proof", "legacy"])
+        .parse(req.params.kind);
+      if (kind === "legacy") {
+        const archive = await one(
+          db,
+          "select manifest from legacy_archive where doc=$1 and org=$2",
+          [d.id, u.org],
+        );
+        check(archive && u.role === "owner");
+        return archive.manifest;
+      }
+      check(d[kind], "File not available", 404);
+      if (kind === "proof") return d.proof;
+      return pdf(d[kind], kind);
+    }),
+  );
+  app.post(
+    "/api/documents/:id/:action",
+    member("edit", async (db, u, req) => {
+      const id = z.uuid().parse(req.params.id),
+        d = await getDoc(db, u, id),
+        action = req.params.action;
+      if (action === "route") await route(db, d, u.email, req.body);
+      else if (action === "send") {
+        check(
+          d.status === "Approved" && d.expires > new Date(),
+          "Approval required or document expired",
+          409,
+        );
+        verifyFiles(d);
+        await send(db, d, u.email);
+      } else if (action === "void") {
+        check(live(d) || d.status === "Approved", "Cannot void", 409);
+        await db.query(
+          "update docs set status='Voided',updated=now() where id=$1",
+          [id],
+        );
+        await db.query("update decisions set nonce=null where doc=$1", [id]);
+        await log(db, id, u.email, "Voided");
+      } else if (action === "remind" || action === "resend") {
+        check(live(d), "No active recipient", 409);
+        for (const r of await decisions(db, id)) {
+          if (!r.nonce) continue;
+          const nonce = action === "resend" ? random() : r.nonce;
+          if (action === "resend")
+            await db.query(
+              "update decisions set nonce=$1,otp=null,attempts=0,requested=null where doc=$2 and idx=$3",
+              [nonce, id, r.idx],
+            );
+          await notify(db, d, r.idx, nonce, true);
+        }
+        await log(
+          db,
+          id,
+          u.email,
+          action === "resend" ? "Reissued links" : "Reminded",
+        );
+      } else if (action === "terms") {
+        check(
+          d.status === "Completed",
+          "Only completed agreements have this action",
+          409,
+        );
+        const terms = termsSchema.parse(req.body);
+        check(
+          !terms.end || terms.end >= terms.effective,
+          "Check the agreement dates",
+          400,
+        );
+        await db.query("update docs set terms=$2,updated=now() where id=$1", [
+          id,
+          terms,
+        ]);
+        await log(db, id, u.email, "Updated terms", JSON.stringify(terms));
+      } else if (action === "comment") {
+        await log(
+          db,
+          id,
+          u.email,
+          "Comment",
+          z.string().trim().min(1).max(1500).parse(req.body.text),
+        );
+      } else if (action === "hold") {
+        check(u.role === "owner");
+        await db.query("update docs set hold=not hold where id=$1", [id]);
+        await log(db, id, u.email, d.hold ? "Released hold" : "Placed on hold");
+      } else if (action === "task") {
+        const t = z
+          .object({
+            title: z.string().trim().min(1).max(200),
+            due: z.iso.date(),
+            assigned: z.email(),
+          })
+          .parse(req.body);
+        check(
+          await one(db, "select id from members where org=$1 and email=$2", [
+            u.org,
+            t.assigned,
+          ]),
+        );
+        await db.query(
+          "insert into tasks(doc,title,due,assigned) values($1,$2,$3,$4)",
+          [id, t.title, t.due, t.assigned],
+        );
+        await log(
+          db,
+          id,
+          u.email,
+          "Assigned",
+          t.title + " · " + t.assigned + " · " + t.due,
+        );
+      } else if (action === "toggle") {
+        const task = await one(
+          db,
+          "update tasks set done=not done where doc=$1 and id=$2 returning title,done",
+          [id, z.uuid().parse(req.body.id)],
+        );
+        check(task, "Task not found", 404);
+        await log(
+          db,
+          id,
+          u.email,
+          task.done ? "Task completed" : "Task reopened",
+          task.title,
+        );
+      } else check(false, "Action unavailable", 404);
+      return { ok: true };
+    }),
+  );
+  app.post(
+    "/api/assets",
+    member("edit", async (db, u, req) => {
+      const { kind, name, data } = z
+        .strictObject({
+          kind: z.enum(["template", "view", "contact", "clause"]),
+          name: z.string().trim().min(1).max(140),
+          data: z.string().max(8000000),
+        })
+        .parse(req.body);
+      if (kind === "template") draftSchema.parse(JSON.parse(data));
+      if (kind === "contact") z.email().parse(data);
+      return one(
+        db,
+        "insert into assets(org,kind,name,data) values($1,$2,$3,$4) returning id",
+        [u.org, kind, name, data],
+      );
+    }),
+  );
+  app.post(
+    "/api/assets/:id/remove",
+    member("edit", async (db, u, req) => {
+      check(
+        (
+          await db.query("delete from assets where org=$1 and id=$2", [
+            u.org,
+            z.uuid().parse(req.params.id),
+          ])
+        ).rowCount,
+        "Item not found",
+        404,
+      );
+      return {};
+    }),
+  );
+}

@@ -1,3 +1,4 @@
+import { links, workflow } from "./workflow.js";
 import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
@@ -184,7 +185,7 @@ app.get(
       events: await rows(db, auditSQL + "where d.id=$1 order by e.seq desc", [
         id,
       ]),
-      links: [],
+      links: req.get("authorization") ? [] : await links(db, d, u),
       deliveries: await rows(
         db,
         "select email,state,kind from jobs where doc=$1 order by created desc limit 30",
@@ -215,7 +216,7 @@ app.post(
     return { revision: revision + 1 };
   }),
 );
-// routes
+workflow(app);
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });
 });

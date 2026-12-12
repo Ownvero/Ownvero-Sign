@@ -1,0 +1,200 @@
+import { createHmac } from "node:crypto";
+import nodemailer from "nodemailer";
+import {
+  decrypt,
+  encrypt,
+  link,
+  log,
+  one,
+  rows,
+  smtp,
+  tx,
+  type DB,
+  type Doc,
+} from "./db.js";
+export async function enqueue(
+  db: DB,
+  id: string,
+  email: string,
+  kind: string,
+  text: string,
+  dedup?: string,
+) {
+  if (!smtp && kind !== "Webhook") return;
+  await db.query(
+    "insert into jobs(doc,email,kind,payload,dedup) values($1,$2,$3,$4,$5) on conflict do nothing",
+    [id, email, kind, encrypt(text), dedup],
+  );
+}
+export async function notify(
+  db: DB,
+  d: Doc,
+  index: number,
+  nonce: string,
+  reminder = false,
+) {
+  const p = d.draft.parties[index];
+  await enqueue(
+    db,
+    d.id,
+    p.email,
+    reminder
+      ? "Reminder"
+      : p.role === "approver"
+        ? "Review request"
+        : "Signature request",
+    [
+      p.name + ",",
+      "Please " +
+        (p.role === "approver" ? "review" : "sign") +
+        " “" +
+        d.draft.title +
+        "”.",
+      d.draft.note,
+      link(nonce),
+      "This link is personal. Do not forward it.",
+    ].join("\n\n"),
+  );
+}
+export async function webhook(db: DB, id: string, event: string) {
+  if (process.env.WEBHOOK_URL && process.env.WEBHOOK_SECRET)
+    await enqueue(
+      db,
+      id,
+      "Operator",
+      "Webhook",
+      JSON.stringify({ id, event, time: new Date().toISOString() }),
+    );
+}
+async function sweep(db: DB) {
+  const docs = await rows<Doc>(
+    db,
+    `select * from docs where status in ('In progress','In review','Approved') and (expires<=now() or next_reminder<=now()) limit 10 for update skip locked`,
+  );
+  for (const d of docs) {
+    if (d.expires <= new Date()) {
+      await db.query(
+        "update docs set status='Expired',updated=now() where id=$1",
+        [d.id],
+      );
+      await db.query("update decisions set nonce=null where doc=$1", [d.id]);
+      await log(db, d.id, "Scheduler", "Expired");
+    } else {
+      for (const r of await rows(
+        db,
+        "select * from decisions where doc=$1 and nonce is not null",
+        [d.id],
+      ))
+        await notify(db, d, Number(r.idx), r.nonce, true);
+      await db.query(
+        "update docs set next_reminder=now()+make_interval(days=>$2) where id=$1",
+        [d.id, d.draft.remind],
+      );
+    }
+  }
+  if (!smtp) return;
+  for (const t of await rows(
+    db,
+    `select t.id,t.doc,t.title,t.assigned from tasks t where not done and not notified and due<=current_date limit 25 for update skip locked`,
+  )) {
+    await enqueue(
+      db,
+      t.doc,
+      t.assigned,
+      "Obligation due",
+      t.title,
+      "task" + t.id,
+    );
+    await db.query("update tasks set notified=true where id=$1", [t.id]);
+  }
+  for (const d of await rows(
+    db,
+    `select d.id,d.draft->>'title' as title,d.terms->>'end' as enddate,m.email from docs d join members m on m.id=d.owner where d.status='Completed' and nullif(d.terms->>'end','')::date between current_date and current_date+(d.terms->>'notice')::int and not exists(select 1 from jobs where dedup='renew'||d.id::text||(d.terms->>'end')) limit 25`,
+  )) {
+    await enqueue(
+      db,
+      d.id,
+      d.email,
+      "Renewal window",
+      d.title + " ends on " + d.enddate,
+      "renew" + d.id + d.enddate,
+    );
+  }
+}
+async function deliver() {
+  const job = await tx((db) =>
+    one(
+      db,
+      `update jobs set state='Sending',available=now()+interval '3 minutes', attempts=attempts+1 where id=(select id from jobs where state in ('Queued','Sending','Retry') and available<=now() order by available limit 1 for update skip locked) returning *`,
+    ),
+  );
+  if (!job) return false;
+  try {
+    const text = decrypt(job.payload);
+    if (job.kind === "Webhook") {
+      const endpoint = new URL(process.env.WEBHOOK_URL!);
+      if (endpoint.protocol !== "https:" || !process.env.WEBHOOK_SECRET)
+        throw Error();
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const signature = createHmac("sha256", process.env.WEBHOOK_SECRET)
+        .update(job.id + "." + timestamp + "." + text)
+        .digest("hex");
+      const result = await fetch(endpoint, {
+        method: "POST",
+        redirect: "error",
+        headers: {
+          "content-type": "application/json",
+          "pactora-id": job.id,
+          "pactora-time": timestamp,
+          "pactora-signature": signature,
+        },
+        body: text,
+        signal: AbortSignal.timeout(10000),
+      });
+      await result.body?.cancel();
+      if (!result.ok) throw Error();
+    } else {
+      const mail = nodemailer.createTransport(process.env.SMTP_URL!, {
+        disableFileAccess: true,
+        disableUrlAccess: true,
+      });
+      const copy =
+        job.kind === "Completed copy"
+          ? await tx((db) =>
+              one<Doc>(
+                db,
+                "select final from docs where id=$1 and status='Completed'",
+                [job.doc],
+              ),
+            )
+          : null;
+      await mail.sendMail({
+        to: job.email,
+        from: process.env.MAIL_FROM,
+        subject: "PACTORA · " + job.kind,
+        text,
+        messageId: "<" + job.id + "@pactora.local>",
+        attachments: copy
+          ? [{ filename: "agreement.pdf", content: copy.final }]
+          : [],
+      });
+    }
+    await tx((db) =>
+      db.query("update jobs set state='Delivered',payload=null where id=$1", [
+        job.id,
+      ]),
+    );
+  } catch {
+    await tx((db) =>
+      db.query(
+        "update jobs set state=case when attempts>=6 then 'Failed' else 'Retry' end,available=now()+interval '1 minute'*power(2,attempts-1) where id=$1",
+        [job.id],
+      ),
+    );
+  }
+  return true;
+}
+export async function tick() {
+  await tx(sweep);
+  for (let i = 0; i < 20; i++) if (!(await deliver())) break;
+}

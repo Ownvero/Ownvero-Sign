@@ -1,0 +1,426 @@
+import { useEffect, useState } from "react";
+import { VStack } from "@astryxdesign/core/Stack";
+import {
+  ArrowLeft,
+  Copy,
+  Download,
+  RefreshCw,
+  Send,
+  ShieldCheck,
+} from "lucide-react";
+import type { Terms } from "../shared/model";
+import {
+  api,
+  request,
+  go,
+  date,
+  Input,
+  Select,
+  Primary,
+  StatusLabel,
+  useAction,
+  type DocumentProps,
+} from "./ui";
+import { Timeline } from "./workspace";
+import { Pages } from "./pages";
+export function TermsForm({
+  terms,
+  update,
+}: {
+  terms: Terms;
+  update: (v: Terms) => void;
+}) {
+  return (
+    <section className="formgrid">
+      {(
+        [
+          ["counterparty", "Counterparty"],
+          ["kind", "Contract type"],
+          ["effective", "Effective date"],
+          ["end", "End date"],
+          ["value", "Contract value"],
+          ["notice", "Notice days"],
+          ["metadata", "Notes and metadata"],
+        ] as const
+      ).map(([field, label]) => (
+        <Input
+          key={field}
+          label={label}
+          type={
+            ["end", "effective"].includes(field)
+              ? "date"
+              : ["value", "notice"].includes(field)
+                ? "number"
+                : "text"
+          }
+          min={0}
+          step={field === "value" ? ".01" : undefined}
+          value={terms[field]}
+          onChange={(e) =>
+            update({
+              ...terms,
+              [field]:
+                field === "notice" ? Number(e.target.value) : e.target.value,
+            })
+          }
+        />
+      ))}
+      <Select
+        label="Currency"
+        value={terms.currency}
+        options={["GBP", "USD", "EUR", "INR", "AUD", "CAD"]}
+        onChange={(v) => update({ ...terms, currency: v as Terms["currency"] })}
+      />
+    </section>
+  );
+}
+export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
+  const editable = data.user.role !== "viewer",
+    path = "documents/" + d.id + "/",
+    file = "/api/" + path + "file/";
+  const { busy, run, error } = useAction(),
+    [terms, change] = useState(d.terms),
+    [blob, pdf] = useState<Blob | null>(null),
+    [notice, message] = useState(""),
+    [text, set] = useState("");
+  const act = (action: string, values = {}) =>
+    void run(async () => {
+      await api(path + action, values);
+      await refresh();
+      message("Changes saved");
+      set("");
+    });
+  const completed = d.status === "Completed";
+  useEffect(() => {
+    if (d.digest)
+      void run(async () =>
+        pdf(
+          await (
+            await request(path + "file/" + (completed ? "final" : "source"))
+          ).blob(),
+        ),
+      );
+  }, [completed, path, d.digest, run]);
+  const related = data.documents.filter(
+    (other) => other.parent === d.id || d.parent === other.id,
+  );
+  const suggestions = d.draft.body
+    .split("\n")
+    .filter((row) => /\d{4}-\d\d-\d\d/.test(row))
+    .slice(0, 12);
+  const archive = d.legacy;
+  return (
+    <VStack gap={5}>
+      <header className="line">
+        <button type="button" className="text" onClick={() => go("Documents")}>
+          <ArrowLeft /> Documents
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => void refresh()}
+        >
+          <RefreshCw /> Refresh
+        </button>
+      </header>
+      <header className="line">
+        <h1>{d.title}</h1>
+        <StatusLabel value={d.status} />
+      </header>
+      {error}
+      {notice && <output>{notice}</output>}
+      <section className="record">
+        <article className="sheets">
+          {d.digest ? <Pages file={blob} /> : <pre>{d.draft.body}</pre>}
+        </article>
+        <aside>
+          <VStack gap={4}>
+            {d.status === "Approved" && editable && (
+              <Primary
+                label="Send for signature"
+                busy={busy}
+                action={() => act("send")}
+                icon={<Send />}
+              />
+            )}
+            {d.links.length > 0 && (
+              <>
+                <h2>{data.smtp ? "Delivery queued" : "Share signing links"}</h2>
+                <p>
+                  Share each link privately with its named recipient. Expires{" "}
+                  {date(d.expires)}.
+                </p>
+                {d.links.map((l) => (
+                  <article key={l.index} className="recipient">
+                    <b>{d.draft.parties[l.index].name}</b>
+                    <small>{d.draft.parties[l.index].email}</small>
+                    <section className="flex">
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() =>
+                          void run(async () => {
+                            await navigator.clipboard.writeText(l.url);
+                            message("Link copied");
+                          })
+                        }
+                      >
+                        <Copy /> Copy link
+                      </button>
+                      <a
+                        className="text"
+                        target="_blank"
+                        rel="noreferrer"
+                        href={l.url}
+                      >
+                        Open personal link
+                      </a>
+                    </section>
+                  </article>
+                ))}
+                <section className="flex">
+                  {data.smtp && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => act("remind")}
+                    >
+                      Send reminder
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      if (confirm("Replace all active links?")) act("resend");
+                    }}
+                  >
+                    Replace links
+                  </button>
+                </section>
+              </>
+            )}
+            {d.deliveries.length > 0 && (
+              <details>
+                <summary>Delivery history</summary>
+                {d.deliveries.map((j, i) => (
+                  <p key={j.kind + j.email + String(i)}>
+                    {j.kind} · {j.email} · {j.state}
+                  </p>
+                ))}
+              </details>
+            )}
+            {d.digest && (
+              <>
+                <h2>
+                  <ShieldCheck />{" "}
+                  {archive
+                    ? "Legacy archive"
+                    : completed
+                      ? d.sealed
+                        ? "Certificate sealed"
+                        : "Signed evidence"
+                      : "Locked version"}
+                </h2>
+                <code>{d.fingerprint || d.digest}</code>
+                <section className="flex">
+                  <a className="text" href={file + "source"}>
+                    <Download /> Original
+                  </a>
+                  {completed && (
+                    <>
+                      <a className="text" href={file + "final"}>
+                        Signed PDF
+                      </a>
+                      <a className="text" href={file + "certificate"}>
+                        Certificate
+                      </a>
+                      {!archive ? (
+                        <a
+                          className="text"
+                          href={file + "proof"}
+                          download="proof.json"
+                        >
+                          Evidence
+                        </a>
+                      ) : (
+                        data.user.role === "owner" && (
+                          <a
+                            className="text"
+                            href={file + "legacy"}
+                            download="manifest.json"
+                          >
+                            Manifest
+                          </a>
+                        )
+                      )}
+                    </>
+                  )}
+                </section>
+              </>
+            )}
+            {editable && !archive && (
+              <section className="flex">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() =>
+                    start(
+                      {
+                        ...d.draft,
+                        title: (completed ? "Renewal · " : "Copy · ") + d.title,
+                        terms: {
+                          ...d.terms,
+                          effective: completed
+                            ? d.terms.end
+                            : d.terms.effective,
+                          end: completed ? "" : d.terms.end,
+                        },
+                      },
+                      d.id,
+                    )
+                  }
+                >
+                  {completed ? "Start renewal" : "Duplicate draft"}
+                </button>
+                {["In progress", "In review", "Approved"].includes(
+                  d.status,
+                ) && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      if (
+                        confirm("Void this request and invalidate its links?")
+                      )
+                        act("void");
+                    }}
+                  >
+                    Void request
+                  </button>
+                )}
+                {data.user.role === "owner" && (
+                  <button
+                    type="button"
+                    className="text"
+                    onClick={() => act("hold")}
+                  >
+                    {d.hold ? "Release legal hold" : "Place legal hold"}
+                  </button>
+                )}
+              </section>
+            )}
+            {related.map((r) => (
+              <button
+                type="button"
+                key={r.id}
+                className="text"
+                onClick={() => open(r.id)}
+              >
+                Related · {r.title}
+              </button>
+            ))}
+            {completed && !archive && editable && (
+              <>
+                <h2>Agreement terms</h2>
+                <TermsForm terms={terms} update={change} />
+                <Primary
+                  label="Save terms"
+                  busy={busy}
+                  action={() => act("terms", terms)}
+                />
+              </>
+            )}
+            {!archive && (
+              <>
+                <h2>Obligations</h2>
+                {data.tasks
+                  .filter((t) => t.doc === d.id)
+                  .map((t) => (
+                    <label className="check" key={t.id}>
+                      <input
+                        type="checkbox"
+                        disabled={!editable}
+                        checked={t.done}
+                        onChange={() => act("toggle", { id: t.id })}
+                      />
+                      {t.title} · {date(t.due)} · {t.assigned}
+                    </label>
+                  ))}
+                {editable && (
+                  <>
+                    <details>
+                      <summary>Add obligation</summary>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const f = e.currentTarget;
+                          act("task", Object.fromEntries(new FormData(f)));
+                          f.reset();
+                        }}
+                      >
+                        <Input label="Obligation" name="title" required />
+                        <Input type="date" label="Due" name="due" required />
+                        <label className="input">
+                          Assigned to
+                          <select name="assigned">
+                            {data.members.map((m) => (
+                              <option value={m.email} key={m.id}>
+                                {m.email}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <button type="submit" className="secondary">
+                          Add obligation
+                        </button>
+                      </form>
+                    </details>
+                    {suggestions.length > 0 && (
+                      <details>
+                        <summary>Review detected dates</summary>
+                        {suggestions.map((s, i) => (
+                          <article className="recipient" key={s + String(i)}>
+                            <p>{s}</p>
+                            <button
+                              type="button"
+                              className="text"
+                              onClick={() =>
+                                act("task", {
+                                  title: s.slice(0, 200),
+                                  due: s.match(/\d{4}-\d\d-\d\d/)?.[0],
+                                  assigned: data.user.email,
+                                })
+                              }
+                            >
+                              Accept as my obligation
+                            </button>
+                          </article>
+                        ))}
+                      </details>
+                    )}
+                    <Input
+                      label="Internal comment"
+                      value={text}
+                      onChange={(e) => set(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={!text.trim()}
+                      onClick={() => act("comment", { text })}
+                    >
+                      Add comment
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+            <h2>History</h2>
+            <Timeline events={d.events} />
+          </VStack>
+        </aside>
+      </section>
+    </VStack>
+  );
+}

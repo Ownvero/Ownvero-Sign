@@ -1,0 +1,452 @@
+import "@astryxdesign/core/reset.css";
+import "@astryxdesign/core/astryx.css";
+import { Theme } from "@astryxdesign/core/theme";
+import { themes } from "../astryx-themes";
+import "@fontsource-variable/dm-sans";
+import "@fontsource/newsreader/500.css";
+import "./theme.css";
+import { useCallback, useState, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { VStack, HStack } from "@astryxdesign/core/Stack";
+import {
+  House,
+  Files,
+  Library,
+  Signature,
+  BookUser,
+  Activity,
+  Settings,
+  Sun,
+  Moon,
+  Search,
+  Menu,
+  X,
+  LogOut,
+  CheckCheck,
+  ArrowRight,
+  ArrowUpRight,
+  Plus,
+  Building2,
+} from "lucide-react";
+import {
+  api,
+  Brand,
+  Dialog,
+  go,
+  Failure,
+  fail,
+  Input,
+  Primary,
+  useAction,
+} from "./ui";
+import { Workspace, SettingsPanel } from "./workspace";
+import { Studio } from "./studio";
+import { Detail } from "./detail";
+import { Signing } from "./sign";
+import { draftSchema, type Dashboard, type RecordView } from "../shared/model";
+const nav = [
+  ["Home", House],
+  ["Documents", Files],
+  ["Templates", Library],
+  ["Agreements", Signature],
+  ["Approvals", CheckCheck],
+  ["Contacts", BookUser],
+  ["Activity", Activity],
+  ["Settings", Settings],
+] as const;
+function Login({ refresh }: { refresh: () => Promise<void> }) {
+  const [mode, change] = useState("Sign in"),
+    { run, busy, error } = useAction();
+  return (
+    <article className="login">
+      <section className="auth">
+        <Brand />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fields = Object.fromEntries(new FormData(e.currentTarget));
+            void run(async () => {
+              await api(mode === "Sign in" ? "login" : "setup", fields);
+              await refresh();
+            });
+          }}
+        >
+          <VStack gap={4}>
+            <h1>{mode}</h1>
+            <p>
+              {mode === "Sign in"
+                ? "Access your agreement workspace."
+                : mode === "Join workspace"
+                  ? "Use the invitation from your workspace owner."
+                  : "Create an owner account with your installation key."}
+            </p>
+            {mode !== "Sign in" && (
+              <Input label="Full name" name="name" required />
+            )}
+            {mode === "Set up workspace" && (
+              <Input label="Workspace name" name="workspace" required />
+            )}
+            <Input
+              label="Email address"
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+            />
+            <Input
+              label="Password"
+              name="password"
+              type="password"
+              minLength={12}
+              required
+              placeholder={mode === "Sign in" ? "" : "At least 12 characters"}
+              autoComplete={
+                mode === "Sign in" ? "current-password" : "new-password"
+              }
+            />
+            {mode === "Sign in" ? (
+              <details>
+                <summary>Use an authenticator code</summary>
+                <Input
+                  label="Six-digit code"
+                  name="code"
+                  autoComplete="one-time-code"
+                />
+              </details>
+            ) : (
+              <Input
+                label={
+                  mode === "Set up workspace" ? "Setup key" : "Invitation code"
+                }
+                name="key"
+                type="password"
+                required
+              />
+            )}
+            {error}
+            <Primary
+              submit
+              busy={busy}
+              label={mode === "Set up workspace" ? "Create workspace" : mode}
+              icon={<ArrowRight />}
+            />
+            <HStack gap={4}>
+              {["Sign in", "Set up workspace", "Join workspace"]
+                .filter((m) => m !== mode)
+                .map((m) => (
+                  <button
+                    type="button"
+                    key={m}
+                    className="text"
+                    onClick={() => change(m)}
+                  >
+                    {m}
+                  </button>
+                ))}
+            </HStack>
+          </VStack>
+        </form>
+        <small>PACTORA · Self-hosted edition</small>
+      </section>
+      <aside className="art" aria-hidden="true">
+        <section className="print">
+          <header>
+            <strong>PACTORA</strong>
+            <Signature />
+          </header>
+          <h2>
+            Services
+            <br />
+            agreement
+          </h2>
+          <hr />
+          <i />
+          <i />
+          <i />
+          <i />
+          <hr />
+          <i />
+          <i />
+          <i />
+          <footer>
+            <b>Signed by</b>
+            <em>Alex Martin</em>
+          </footer>
+        </section>
+        <strong className="seal">
+          <CheckCheck />
+        </strong>
+      </aside>
+    </article>
+  );
+}
+function App() {
+  const [route, routeTo] = useState(location.hash.slice(2) || "Home"),
+    [data, set] = useState<Dashboard | null>(),
+    [doc, setDoc] = useState<RecordView>(),
+    [menu, show] = useState(false),
+    [dark, theme] = useState(localStorage.pactoraTheme === "dark");
+  const [query, search] = useState<string | null>(null),
+    [message, warn] = useState("");
+  const { busy, run, error } = useAction();
+  const [section, id] = route.split("/");
+  const refresh = useCallback(async () => {
+    try {
+      const state = await api<Dashboard>("workspace");
+      set(state);
+      warn("");
+      if (id && section === "document") {
+        const record = await api<RecordView>("documents/" + id);
+        if (location.hash === "#/document/" + id) setDoc(record);
+      }
+    } catch (e) {
+      if (e instanceof Failure && e.status === 401) set(null);
+      else warn(fail(e));
+    }
+  }, [section, id]);
+  useEffect(() => {
+    const listener = () => {
+      routeTo(location.hash.slice(2) || "Home");
+      show(false);
+      search(null);
+      setDoc(undefined);
+      window.scrollTo(0, 0);
+    };
+    const keys = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        search("");
+      }
+      if (e.key === "Escape") show(false);
+    };
+    window.addEventListener("hashchange", listener);
+    window.addEventListener("keydown", keys);
+    return () => {
+      window.removeEventListener("hashchange", listener);
+      window.removeEventListener("keydown", keys);
+    };
+  }, []);
+  useEffect(() => {
+    if (section !== "sign") void refresh();
+  }, [refresh, section]);
+  const open = (key: string) => go("document/" + key);
+  const start = (draft: unknown, parent?: string) =>
+    void run(async () => {
+      const result = await api<{ id: string }>("documents", { draft, parent });
+      open(result.id);
+    });
+  const props = data && { data, refresh, open, start };
+  const toggle = () => {
+    localStorage.pactoraTheme = dark ? "light" : "dark";
+    theme(!dark);
+  };
+  const editable = data?.user.role !== "viewer";
+  const studio = doc?.status === "Draft" && editable;
+  return (
+    <Theme theme={themes.stone} mode={dark ? "dark" : "light"}>
+      <article className="pact" data-mode={dark ? "dark" : "light"}>
+        {section === "sign" ? (
+          <Signing key={id} token={id} />
+        ) : data === null ? (
+          <Login refresh={refresh} />
+        ) : !data || !props ? (
+          <p className="empty">{message || "Opening workspace…"}</p>
+        ) : (
+          <>
+            {message && (
+              <button
+                type="button"
+                className="error"
+                onClick={() => go("Home")}
+              >
+                {message} · Home
+              </button>
+            )}
+            {error}
+            {query !== null && (
+              <Dialog title="Find a document" close={() => search(null)}>
+                <Input
+                  label="Search by title or counterparty"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                  autoFocus
+                />
+                {data.documents
+                  .filter((d) =>
+                    (d.title + " " + d.terms.counterparty)
+                      .toLowerCase()
+                      .includes(query.toLowerCase()),
+                  )
+                  .map((d) => (
+                    <button
+                      type="button"
+                      className="row"
+                      key={d.id}
+                      onClick={() => {
+                        open(d.id);
+                        search(null);
+                      }}
+                    >
+                      {d.title}
+                      <ArrowUpRight />
+                    </button>
+                  ))}
+                {!data.documents.length && <p>No documents yet</p>}
+              </Dialog>
+            )}
+            {studio && doc ? (
+              <Studio key={doc.id} {...props} doc={doc} />
+            ) : (
+              <section className={"shell " + (menu ? "open" : "")}>
+                <aside className="rail">
+                  <header>
+                    <Brand />
+                    <button
+                      type="button"
+                      className="mobile icon"
+                      aria-label="Close navigation"
+                      onClick={() => show(false)}
+                    >
+                      <X />
+                    </button>
+                  </header>
+                  <nav>
+                    {nav.map(([name, Icon]) => (
+                      <a
+                        key={name}
+                        href={"#/" + name}
+                        aria-current={
+                          (section === "document" ? "Documents" : section) ===
+                          name
+                            ? "page"
+                            : undefined
+                        }
+                        onClick={() => show(false)}
+                      >
+                        <Icon />
+                        {name}
+                        {name === "Approvals" &&
+                          data.documents.some(
+                            (d) => d.status === "In review",
+                          ) && (
+                            <small>
+                              {
+                                data.documents.filter(
+                                  (d) => d.status === "In review",
+                                ).length
+                              }
+                            </small>
+                          )}
+                      </a>
+                    ))}
+                  </nav>
+                  <footer>
+                    <strong className="avatar">
+                      {data.user.name.slice(0, 1)}
+                    </strong>
+                    <section>
+                      <b>{data.user.name}</b>
+                      <small>{data.user.role}</small>
+                    </section>
+                    <button
+                      type="button"
+                      className="icon"
+                      title="Sign out"
+                      onClick={() =>
+                        void run(async () => {
+                          await api("logout", {});
+                          go("Home");
+                          set(null);
+                        })
+                      }
+                    >
+                      <LogOut />
+                    </button>
+                  </footer>
+                </aside>
+                {menu && (
+                  <button
+                    type="button"
+                    className="scrim"
+                    aria-label="Dismiss"
+                    onClick={() => show(false)}
+                  />
+                )}
+                <section className="body">
+                  <header className="top">
+                    <button
+                      type="button"
+                      className="icon mobile"
+                      aria-label="Open navigation"
+                      onClick={() => show(true)}
+                    >
+                      <Menu />
+                    </button>
+                    <Building2 />
+                    <b>{data.user.workspace}</b>
+                    <button
+                      type="button"
+                      className="search"
+                      onClick={() => search("")}
+                      aria-label="Search documents"
+                    >
+                      <Search />
+                      <span>Search documents</span>
+                      <kbd>⌘ K</kbd>
+                    </button>
+                    <button
+                      type="button"
+                      className="icon"
+                      aria-label="Switch theme"
+                      onClick={toggle}
+                    >
+                      {dark ? <Sun /> : <Moon />}
+                    </button>
+                  </header>
+                  <section className="content">
+                    {section === "document" ? (
+                      doc ? (
+                        <Detail key={doc.id} {...props} doc={doc} />
+                      ) : (
+                        <p>Opening document…</p>
+                      )
+                    ) : (
+                      <>
+                        <header className="pageTitle">
+                          <h1>{section}</h1>
+                          {editable &&
+                            !["Settings", "Activity", "Contacts"].includes(
+                              section,
+                            ) && (
+                              <Primary
+                                busy={busy}
+                                label="New document"
+                                action={() =>
+                                  start(
+                                    draftSchema.parse({
+                                      title: "Untitled document",
+                                    }),
+                                  )
+                                }
+                                icon={<Plus />}
+                              />
+                            )}
+                        </header>
+                        {section === "Settings" ? (
+                          <SettingsPanel {...props} />
+                        ) : (
+                          <Workspace key={route} {...props} section={section} />
+                        )}
+                      </>
+                    )}
+                  </section>
+                </section>
+              </section>
+            )}
+          </>
+        )}
+      </article>
+    </Theme>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

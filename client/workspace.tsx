@@ -1,0 +1,693 @@
+import { useState, useEffect } from "react";
+import {
+  ArrowUpRight,
+  ArrowRight,
+  CalendarDays,
+  ChevronRight,
+  Download,
+  FileText,
+  Plus,
+  Trash2,
+  BookOpen,
+  Mail,
+  Clock3,
+  ShieldCheck,
+} from "lucide-react";
+import { VStack } from "@astryxdesign/core/Stack";
+import {
+  api,
+  date,
+  go,
+  Empty,
+  Input,
+  Select,
+  Primary,
+  StatusLabel,
+  useAction,
+  type ViewProps,
+} from "./ui";
+import { templates } from "./templates";
+import {
+  amount,
+  cents,
+  draftSchema,
+  type Dashboard,
+  type Entry,
+  type Summary,
+} from "../shared/model";
+export function Timeline({
+  events,
+  open,
+}: {
+  events: Entry[];
+  open?: (id: string) => void;
+}) {
+  return (
+    <ol className="events">
+      {events.map((e) => (
+        <li key={e.hash}>
+          <time title={e.at}>
+            {date(e.at)} ·{" "}
+            {new Date(e.at).toLocaleTimeString("en-GB", {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </time>
+          <b>{e.event}</b>
+          {open && (
+            <button type="button" className="text" onClick={() => open(e.id)}>
+              {e.title}
+            </button>
+          )}
+          <small>{e.actor}</small>
+          {[
+            "Comment",
+            "Declined",
+            "Assigned",
+            "Saved",
+            "Task completed",
+          ].includes(e.event) && <p>{e.detail}</p>}
+        </li>
+      ))}
+      {!events.length && (
+        <Empty>Activity will appear here as your team works.</Empty>
+      )}
+    </ol>
+  );
+}
+function csv(docs: Summary[]) {
+  const escapeCSV = (s: string) =>
+    '"' + (/^[\s=+@-]/.test(s) ? "'" : "") + s.replaceAll('"', '""') + '"';
+  const lines = [
+    [
+      "Title",
+      "Status",
+      "Owner",
+      "Counterparty",
+      "Currency",
+      "Value",
+      "Effective",
+      "End",
+      "Notice days",
+      "Notes",
+    ],
+    ...docs.map((d) => [
+      d.title,
+      d.status,
+      d.owner,
+      d.terms.counterparty,
+      d.terms.currency,
+      d.terms.value,
+      d.terms.effective,
+      d.terms.end,
+      String(d.terms.notice),
+      d.terms.metadata,
+    ]),
+  ];
+  const anchor = document.createElement("a");
+  anchor.href = URL.createObjectURL(
+    new Blob([lines.map((row) => row.map(escapeCSV).join(",")).join("\r\n")], {
+      type: "text/csv",
+    }),
+  );
+  anchor.download = "pactora.csv";
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+}
+export function Workspace({
+  data,
+  section,
+  start,
+  refresh,
+  open,
+}: ViewProps & { section: string }) {
+  const { documents, assets, user, tasks } = data,
+    editable = user.role !== "viewer",
+    home = section === "Home";
+  const [query, set] = useState(""),
+    [filter, apply] = useState("All statuses"),
+    [found, list] = useState(documents),
+    [calendar, month] = useState("");
+  const { error, busy, run } = useAction();
+  useEffect(() => {
+    let active = true;
+    const t = setTimeout(() => {
+      if (!query) list(documents);
+      else
+        void run(async () => {
+          const state = await api<Dashboard>(
+            "workspace?q=" + encodeURIComponent(query),
+          );
+          if (active) list(state.documents);
+        });
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [query, documents, run]);
+  const shown = (home ? documents : found)
+    .filter((d) =>
+      section === "Agreements"
+        ? d.status === "Completed"
+        : section === "Approvals"
+          ? ["In review", "Approved"].includes(d.status)
+          : filter === "All statuses" || d.status === filter,
+    )
+    .filter((d) => !calendar || d.terms.end.startsWith(calendar));
+  const count = (s: string) => documents.filter((d) => d.status === s).length;
+  const completed = documents.filter((d) => d.status === "Completed");
+  const due = completed
+    .filter((d) => d.terms.end)
+    .map((d) => ({
+      id: d.id,
+      doc: d.id,
+      title: d.title + " · Notice deadline",
+      due: new Date(Date.parse(d.terms.end) - d.terms.notice * 86400000)
+        .toISOString()
+        .slice(0, 10),
+    }));
+  const upcoming = [...due, ...tasks.filter((t) => !t.done)].sort((a, b) =>
+    a.due.localeCompare(b.due),
+  );
+  const remove = (id: string) =>
+    void run(async () => {
+      if (confirm("Remove this saved item?")) {
+        await api("assets/" + id + "/remove", {});
+        await refresh();
+      }
+    });
+  const docs = home ? shown.slice(0, 6) : shown;
+  if (section === "Activity")
+    return <Timeline events={data.events} open={open} />;
+  if (section === "Contacts")
+    return (
+      <VStack gap={6}>
+        {editable && (
+          <form
+            className="inline"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = e.currentTarget;
+              void run(async () => {
+                await api("assets", {
+                  kind: "contact",
+                  ...Object.fromEntries(new FormData(f)),
+                });
+                f.reset();
+                await refresh();
+              });
+            }}
+          >
+            <Input label="Contact name" name="name" required />
+            <Input label="Email address" name="data" type="email" required />
+            <Primary submit label="Add contact" icon={<Plus />} />
+          </form>
+        )}
+        {error}
+        {assets
+          .filter((a) => a.kind === "contact")
+          .map((c) => (
+            <article className="row" key={c.id}>
+              <strong className="avatar">{c.name[0]}</strong>
+              <b>{c.name}</b>
+              <small>{c.data}</small>
+              {editable && (
+                <button
+                  type="button"
+                  title="Remove contact"
+                  className="icon"
+                  onClick={() => remove(c.id)}
+                >
+                  <Trash2 />
+                </button>
+              )}
+            </article>
+          ))}
+        {!assets.some((a) => a.kind === "contact") && (
+          <Empty>Save a contact to reuse them in the studio.</Empty>
+        )}
+      </VStack>
+    );
+  const shelf = (
+    <section className="shelf">
+      {(home ? templates.slice(0, 3) : templates).map((d, i) => (
+        <button
+          type="button"
+          className="sample"
+          key={d.title}
+          onClick={() => start(d)}
+          disabled={!editable}
+        >
+          <article data-colour={i % 3}>
+            <section>
+              <b>{d.header}</b>
+              <strong>{d.title}</strong>
+              <i />
+              <i />
+              <i />
+              <i />
+              <em>Agreed</em>
+            </section>
+          </article>
+          <footer>
+            {d.title}
+            <ArrowUpRight />
+          </footer>
+        </button>
+      ))}
+    </section>
+  );
+  if (section === "Templates")
+    return (
+      <VStack gap={5}>
+        <p>
+          Editable starting points for your own review. Replace the variables
+          and check the terms before sending.
+        </p>
+        {shelf}
+        <h2>Workspace library</h2>
+        {error}
+        {assets
+          .filter((a) => ["template", "clause"].includes(a.kind))
+          .map((t) => (
+            <article className="row" key={t.id}>
+              <BookOpen />
+              <button
+                type="button"
+                disabled={!editable}
+                onClick={() =>
+                  start(
+                    t.kind === "template"
+                      ? JSON.parse(t.data)
+                      : draftSchema.parse({ title: t.name, body: t.data }),
+                  )
+                }
+              >
+                {t.name}
+              </button>
+              <small>{t.kind}</small>
+              {editable && (
+                <button
+                  type="button"
+                  className="icon"
+                  title="Remove"
+                  onClick={() => remove(t.id)}
+                >
+                  <Trash2 />
+                </button>
+              )}
+            </article>
+          ))}
+        {!assets.some((a) => ["template", "clause"].includes(a.kind)) && (
+          <Empty>Save templates or clauses in the document studio.</Empty>
+        )}
+      </VStack>
+    );
+  const times = completed.filter((d) => d.sent && d.completed);
+  const sent = documents.filter((d) => d.sent).length;
+  return (
+    <VStack gap={6}>
+      {home && (
+        <>
+          <section className="metrics">
+            {["Draft", "In review", "In progress", "Completed"].map((s, i) => (
+              <button
+                type="button"
+                key={s}
+                onClick={() => {
+                  apply(filter === s ? "All statuses" : s);
+                }}
+                aria-pressed={filter === s}
+              >
+                <small>
+                  {
+                    [
+                      "Drafts",
+                      "Awaiting approval",
+                      "Out for signature",
+                      "Completed",
+                    ][i]
+                  }
+                  <ArrowUpRight />
+                </small>
+                <b>{count(s)}</b>
+              </button>
+            ))}
+          </section>
+          {editable && (
+            <section>
+              <header className="line">
+                <h2>Start from a template</h2>
+                <button
+                  type="button"
+                  className="text"
+                  onClick={() => go("Templates")}
+                >
+                  All templates <ArrowRight />
+                </button>
+              </header>
+              {shelf}
+            </section>
+          )}
+        </>
+      )}
+      {section === "Agreements" && (
+        <section className="metrics">
+          <article>
+            <small>Signed value</small>
+            {[...new Set(completed.map((d) => d.terms.currency))].map((c) => (
+              <b key={c}>
+                {c}{" "}
+                {amount(
+                  completed
+                    .filter((d) => d.terms.currency === c)
+                    .reduce((n, d) => n + cents(d.terms.value), 0n),
+                )}
+              </b>
+            ))}
+            {!completed.length && "—"}
+          </article>
+          <article>
+            <small>Completion rate</small>
+            <b>{sent ? Math.round((times.length / sent) * 100) + "%" : "—"}</b>
+          </article>
+          <article>
+            <small>Mean turnaround</small>
+            <b>
+              {times.length
+                ? (
+                    times.reduce(
+                      (n, d) =>
+                        n + Date.parse(d.completed!) - Date.parse(d.sent!),
+                      0,
+                    ) /
+                    times.length /
+                    3600000
+                  ).toFixed(1) + " h"
+                : "—"}
+            </b>
+          </article>
+        </section>
+      )}
+      {home ? (
+        <header className="line">
+          <h2>{filter === "All statuses" ? "Recent documents" : filter}</h2>
+          <button
+            type="button"
+            className="text"
+            onClick={() => go("Documents")}
+          >
+            All documents <ArrowRight />
+          </button>
+        </header>
+      ) : (
+        <section className="inline">
+          <Input
+            label="Search"
+            value={query}
+            placeholder="Title, text or terms"
+            onChange={(e) => set(e.target.value)}
+          />
+          {section === "Documents" && (
+            <Select
+              label="Status"
+              value={filter}
+              onChange={apply}
+              options={[
+                "All statuses",
+                "Draft",
+                "In review",
+                "Approved",
+                "In progress",
+                "Completed",
+                "Declined",
+                "Voided",
+                "Expired",
+              ]}
+            />
+          )}
+          {section === "Agreements" && (
+            <Input
+              label="Expiry month"
+              type="month"
+              value={calendar}
+              onChange={(e) => month(e.target.value)}
+            />
+          )}
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => csv(shown)}
+          >
+            <Download />
+            Export CSV
+          </button>
+          {section === "Documents" && editable && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => {
+                const name = prompt("Save these filters as");
+                if (name)
+                  void run(async () => {
+                    await api("assets", {
+                      kind: "view",
+                      name,
+                      data: JSON.stringify({ query, filter }),
+                    });
+                    await refresh();
+                  });
+              }}
+            >
+              Save view
+            </button>
+          )}
+        </section>
+      )}
+      {section === "Documents" && (
+        <section className="flex">
+          {assets
+            .filter((a) => a.kind === "view")
+            .map((a) => (
+              <button
+                type="button"
+                className="secondary"
+                key={a.id}
+                onClick={() => {
+                  const v = JSON.parse(a.data);
+                  set(v.query);
+                  apply(v.filter);
+                }}
+              >
+                {a.name}
+              </button>
+            ))}
+        </section>
+      )}
+      {error}
+      <section className="table">
+        {docs.length ? (
+          <>
+            <header>
+              <small>Document</small>
+              <small>Status</small>
+              <small>
+                {section === "Agreements" ? "End date" : "Last updated"}
+              </small>
+              <small>Owner</small>
+            </header>
+            {docs.map((d) => (
+              <button type="button" key={d.id} onClick={() => open(d.id)}>
+                <section>
+                  <FileText />
+                  <section>
+                    <b>{d.title}</b>
+                    {d.waiting.length > 0 && (
+                      <small>Waiting for {d.waiting.join(", ")}</small>
+                    )}
+                  </section>
+                </section>
+                <StatusLabel value={d.status} />
+                <small>
+                  {date(section === "Agreements" ? d.terms.end : d.updated)}
+                </small>
+                <small>{d.owner}</small>
+                <ChevronRight />
+              </button>
+            ))}
+          </>
+        ) : (
+          <Empty>
+            {home && !documents.length
+              ? "Your first document will appear here."
+              : "No matching documents"}
+          </Empty>
+        )}
+      </section>
+      {(home || section === "Agreements") && (
+        <section>
+          <header className="line">
+            <h2>Upcoming deadlines</h2>
+            <CalendarDays />
+          </header>
+          {upcoming.length ? (
+            upcoming.map((t) => (
+              <button
+                type="button"
+                key={t.id}
+                className="row"
+                onClick={() => open(t.doc)}
+              >
+                <Clock3 />
+                {t.title}
+                <time>{date(t.due)}</time>
+              </button>
+            ))
+          ) : (
+            <p>No open obligations or notice periods</p>
+          )}
+        </section>
+      )}
+    </VStack>
+  );
+}
+export function SettingsPanel({ data, refresh }: ViewProps) {
+  const { user, members, smtp } = data,
+    { busy, run, error } = useAction();
+  const [result, show] = useState(""),
+    [qr, image] = useState(""),
+    [role, set] = useState("viewer"),
+    [scope, scopeTo] = useState("read");
+  const update = (action: string, fields = {}) =>
+    void run(async () => {
+      const resp = await api<{ key?: string; secret?: string; qr?: string }>(
+        "settings/" + action,
+        fields,
+      );
+      image(resp.qr || "");
+      show(resp.key || resp.secret || "Changes saved");
+      await refresh();
+    });
+  return (
+    <section className="settings">
+      <VStack gap={5}>
+        <h2>{user.workspace}</h2>
+        {members.map((m) => (
+          <article className="row" key={m.id}>
+            <b>{m.name}</b>
+            <small>{m.email}</small>
+            <small>{m.role}</small>
+          </article>
+        ))}
+        {user.role === "owner" && (
+          <form
+            className="inline"
+            onSubmit={(e) => {
+              e.preventDefault();
+              update("invite", {
+                role,
+                email: new FormData(e.currentTarget).get("email"),
+              });
+            }}
+          >
+            <Input label="Email" name="email" type="email" required />
+            <Select
+              label="Access"
+              options={["viewer", "editor"]}
+              value={role}
+              onChange={set}
+            />
+            <Primary submit label="Create invite" busy={busy} />
+          </form>
+        )}
+        <p>Share invitation codes privately. They expire after 48 hours.</p>
+        {error}
+        {result && <output>{result}</output>}
+        <h2>
+          <ShieldCheck /> Security
+        </h2>
+        <section className="flex">
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => update("revoke")}
+          >
+            Sign out other sessions
+          </button>
+          {user.mfa ? (
+            <b>Authenticator enabled</b>
+          ) : (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => update("factor")}
+            >
+              Set up authenticator
+            </button>
+          )}
+        </section>
+        {qr && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              update("confirm", {
+                code: new FormData(e.currentTarget).get("code"),
+              });
+            }}
+          >
+            <img width="180" src={qr} alt="Scan with your authenticator" />
+            <Input
+              label="Enter the current authenticator code"
+              name="code"
+              required
+            />
+            <Primary submit label="Enable two-factor authentication" />
+          </form>
+        )}
+        <h2>
+          <Mail /> Delivery
+        </h2>
+        <p>
+          {smtp
+            ? "SMTP configured. Open a document to see delivery attempts."
+            : "Manual delivery. Copy individual links after sending. Configure SMTP_URL and MAIL_FROM on the server for email delivery."}
+        </p>
+        {user.role === "owner" && (
+          <>
+            <h2>Service keys</h2>
+            <section className="inline">
+              <Select
+                label="Scope"
+                value={scope}
+                onChange={scopeTo}
+                options={[
+                  ["read", "Read records"],
+                  ["draft", "Read and create drafts"],
+                ]}
+              />
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => update("key", { scope })}
+              >
+                Generate key
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  if (confirm("Revoke your service keys?"))
+                    update("revoke-keys");
+                }}
+              >
+                Revoke all keys
+              </button>
+            </section>
+          </>
+        )}
+      </VStack>
+    </section>
+  );
+}

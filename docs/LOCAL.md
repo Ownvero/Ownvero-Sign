@@ -10,7 +10,7 @@ From the repository folder, run this in a private terminal.
 npm run local
 ```
 
-The direct command is `node scripts/start-local.mjs`. Both install locked dependencies, compile the app, create a dedicated database and check the app and database before showing the browser address. The first launch takes longer. Later launches reuse the local build while the source remains unchanged.
+On a Mac you can also open **Start Pactora.command** in the extracted folder. The script is unsigned. If macOS blocks it, use a trusted source checkout and follow your organisation’s software policy. The launcher tries your active Node, local nvm installations, Homebrew and standard locations for a compatible runtime. This selection applies only to PACTORA. The direct command with a compatible Node already active is `node scripts/start-local.mjs`. These entry points install locked dependencies, compile the app, create a dedicated database and check the app and database before showing the browser address. The first launch takes longer. Later launches reuse the local build while the source remains unchanged.
 
 1. Open [http://127.0.0.1:4317](http://127.0.0.1:4317) using the exact address printed by the launcher.
 2. On first run, copy the private setup code from the terminal into the owner form. Choose a workspace name and create your account. Keep your password in a password manager.
@@ -37,4 +37,4 @@ Treat the entire directory as sensitive. Keep it out of shared or cloud-synced f
 
 ## Verification
 
-Run `node --import tsx --test tests/local-start.test.ts` from a development checkout with dependencies installed. The suite covers key reuse, permissions, unsafe paths, port validation and terminal-only setup prompts. Local macOS testing used Node 22.23.4 and PostgreSQL 17.3 with synthetic data. Linux and Windows were not tested. Use [Docker Compose](OPERATIONS.md) for platforms without the required local tools.
+Run `node --import tsx --test tests/local-start.test.ts` from a development checkout with dependencies installed. The suite covers key reuse, permissions, unsafe paths, port validation and terminal-only setup prompts. Local macOS testing used Node 22.22.2 and 22.23.4 and PostgreSQL 17.3 with synthetic data. Linux and Windows were not tested. Use [Docker Compose](OPERATIONS.md) for platforms without the required local tools.

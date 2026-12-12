@@ -2,13 +2,27 @@
 
 Self-hosted document preparation, electronic signing and agreement management. This independent TypeScript application runs on Node, React and PostgreSQL. It needs no paid service for a manual signing exchange.
 
-**Evaluation build · 2.0.0-alpha.1**
+**Evaluation build · 2.0.0-alpha.2**
 
 Use synthetic data on an isolated installation. See the [release decision](FINAL_BUILD_REPORT.md), [capability matrix](CAPABILITY_MATRIX.md) and [open defects](DEFECT_REGISTER.md) before planning a pilot.
 
-![PACTORA document studio](docs/screenshots/studio.png)
+![An editable services agreement prepared from a short brief](docs/screenshots/guided.png)
 
-## Run locally
+## Start on your computer
+
+On a Mac, open **Start Pactora.command** from a trusted, extracted copy. From a terminal on macOS or Linux, run the following in the project folder.
+
+```sh
+npm run local
+```
+
+Requires Node.js 22.22+ with npm and PostgreSQL 17 server tools. The launcher can find a compatible Node installation even if your shell uses an older version. It installs locked packages, builds the app and starts a separate private database. The first run needs internet access. No existing database login, Docker, SMTP or API key is needed.
+
+Open [127.0.0.1:4317](http://127.0.0.1:4317) and paste the setup code from the terminal. Create an owner account, then choose **Guide me through it**. Press **Ctrl+C** to stop. Start the same way to resume. Keep the folder private and outside cloud sync. See the [local guide](docs/LOCAL.md) before moving or upgrading it.
+
+**This mode is for evaluation on one computer.** Try signing in a private browser window. Remote recipients require a separately configured HTTPS installation. See the [security review](security_best_practices_report.md).
+
+## Use a separately managed database
 
 Use Node 22.23.4, npm, OpenSSL and PostgreSQL 17. Run in the directory containing package.json. The following assumes a local PostgreSQL login for your OS user with permission to create a database and connect on localhost. For a password-authenticated server, supply a private connection URL for a dedicated **empty** database instead. Startup creates the schema.
 
@@ -29,17 +43,18 @@ createdb pactora_eval
 npm start
 ```
 
-The sample URL uses local TCP. Adjust authentication in the private file to match the evaluation database. Visit [127.0.0.1:4317](http://127.0.0.1:4317). Choose **Set up workspace** and use the setup key from the private file. Clear that key and restart after onboarding. Keep SECRET and a separate backup of it. The application derives its encryption and evidence keys from it.
+The sample URL uses local TCP. Adjust authentication in the private file to match the evaluation database. Visit [127.0.0.1:4317](http://127.0.0.1:4317). Use the setup key from the private file in the first owner form. Setup closes after the first workspace. Clear that key and restart after onboarding. Keep SECRET and a separate backup of it. The application derives its encryption and evidence keys from it.
 
 Alternatively, follow the [Compose instructions and recovery procedure](docs/OPERATIONS.md). Configuration was checked locally. Starting the container stack remains a release gate.
 
 ## Try the workflow
 
-1. Create a document or pick a template. Fill any variables. In Write, use a blank line to separate blocks for reordering. Check the rendered pages after every import or layout change.
-2. Add an approver and a different signer. Assign a signature field. Request approval. The PDF freezes here.
-3. With mail disabled, use **Open personal link** in a separate private browser session for the reviewer. Treat each link as a credential. Read and approve, then refresh the sender view and choose **Send for signature**.
-4. Open the new link as the signer. Review the frozen PDF, fill the fields, enter your signature and explicitly consent. The link is consumed. Refresh the sender view to download the original, signed copy, audit certificate and evidence.
-5. Record the counterparty, value, end date and notice period. Open the Agreements calendar, then start a renewal from the completed agreement. It creates a linked draft.
+1. Choose **Guide me through it** and enter a signer, scope and fee. A services agreement carries the fee into both the quote and the internal agreement value. Opening the draft sends nothing.
+2. Check the PDF. Add an approver and a different signer. Place a field if you need a signature on a specific page. Every signer also appears on the completion page.
+3. Choose **Request approval**. Review each recipient’s fields, address, access settings and order. Follow any issues back to the editor. Confirm to freeze the reviewed PDF.
+4. With mail disabled, privately copy the link into a separate browser session for the approver. Treat each link as a credential. Approve, return to the sender view and choose **Send for signature**.
+5. Open the new link as the signer, follow **Next**, enter your signature and explicitly consent. The final signer can save the completed PDF once within ten minutes. The sender can choose **Verify files**, compare a PDF locally and download the evidence pack.
+6. Record an end date and notice period. Use **Next actions** and the Agreements calendar to find deadlines, then create a linked renewal.
 
 All V2 completions include an installation-signed evidence package. An embedded PDF signature requires an operator-supplied signing key. See [PDF limitations and cryptographic verification](docs/PDF.md). No qualified signature or independent identity service is included.
 

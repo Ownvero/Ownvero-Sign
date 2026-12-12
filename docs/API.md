@@ -2,7 +2,7 @@
 
 ## Service API
 
-Create a service key as workspace owner in Settings. Store it in a secret manager. Requests use `Authorization: Bearer <key>` over HTTPS. The operator can revoke the owner's keys together. A read key can retrieve private agreement contents across that workspace. Draft scope adds creation. Neither scope can route, send, make a decision, read recipient links, administer users or retrieve attachments. Send JSON from a server. Browser writes must carry the installation origin and use application sessions for interactive actions.
+Create a service key as workspace owner in Settings. Store it in a secret manager. Requests use `Authorization: Bearer <key>` over HTTPS. An owner can revoke an individual key or all of their keys in Settings. A read key can retrieve private agreement contents across that workspace. Draft scope adds creation. Neither scope can route, send, make a decision, read recipient links, administer users or retrieve attachments. Send JSON from a server. Browser writes must carry the installation origin and use application sessions for interactive actions.
 
 | Method and path | Returns | Scope |
 |---|---|---|
@@ -30,7 +30,15 @@ Create with JSON containing `draft` and optional parent document UUID `parent`. 
 }
 ```
 
-Draft defaults include a 30-day lifetime on routing, no reminder, GBP and no fields. Requests are limited to 22 MB before stricter field and platform limits. JSON failures use an error string. Check 400 for input, 401 for authentication, 403 for scope, 404 for inaccessible or unavailable content, 409 for conflict or integrity problems, 413 for size and 429 for throttling. Retry only transient failures with backoff and a stable create key. Verify the resulting state after an interrupted response.
+Draft defaults include a 30-day lifetime on routing, no reminder, GBP and no fields. Requests have a 22 MB ceiling, with 32 KB limits for onboarding, sign-in, account management and several integration routes. The application rejects compressed JSON. JSON failures use an error string. Check 400 for input, 401 for authentication, 403 for scope, 404 for inaccessible or unavailable content, 409 for conflict or integrity problems, 413 for size and 429 for throttling. Retry only transient failures with backoff and a stable create key. Verify the resulting state after an interrupted response.
+
+## Browser security and handoff
+
+GET /api/bootstrap returns a setup boolean. GET /api/security requires a signed-in member and returns session identifiers, a recovery-code count and role-specific access metadata. Session management uses POST /api/settings/end-session. Only owners can use withdraw and drop-key under the same settings path. All three accept an id from the corresponding list. Identifiers convey no authentication authority.
+
+The studio posts an optional reviewed SHA-256 to the route action. A mismatch returns 409 with the draft intact. This protects the reviewed PDF in that journey. Batch and form creation have separate authority and validation.
+
+When POST /api/recipient/act completes the agreement, the response includes a download ticket and fingerprint. POST /api/recipient/copy with the ticket in the JSON body redeems it exactly once for the final PDF. The server keeps a digest of this random credential and checks the ten-minute deadline on redemption. Spent and expired tickets return 410. Never add tickets to URLs, browser storage or logs. The reviewer and earlier signers receive no ticket. Delivery by email relies on the configured mail service.
 
 ## Verify an evidence export
 

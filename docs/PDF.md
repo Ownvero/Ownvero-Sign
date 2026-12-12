@@ -4,7 +4,7 @@ Review uses the PDF persisted at freeze. Completion checks its SHA-256 before pa
 
 Use one line per block. Prefix headings with one to three hashes and a space. Surround a phrase with double asterisks for bold. Use a hyphen and space for list items and a standalone `---` for a page break. Separate columns with ` || `. For a table, start and end each row with a pipe and put pipes between cells. The first row is the header. Rows stay together. Text pages use A4.
 
-`[image:0]` places the first image inline. `[page:0]` places it edge-to-edge on a separate page at its own aspect ratio. Imported pages are visual renditions and lose searchable text, annotations, editable fields and earlier digital signatures. Preserve originals separately. The server renderer only accepts PNG and JPEG image data. Sharp decodes and re-encodes input in process with dimension and pixel limits. This provides no OS sandbox. Limit uploads, concurrency and isolate the process before accepting hostile content.
+`[image:0]` places the first image inline. `[page:0]` places it edge-to-edge on a separate page at its own aspect ratio. Imported pages are visual renditions and lose searchable text, annotations, editable fields and earlier digital signatures. Preserve originals separately. The server renderer only accepts PNG and JPEG image data. Sharp decodes and re-encodes each uncached image in a disposable subprocess with resource checks. The parent and worker share an operating system account and network. See [upload processing and remaining isolation requirements](UPLOADS.md).
 
 Limits include 100 pages, eight columns and 100,000 compiled characters. Noto Sans supports Latin, Greek and Cyrillic. Unsupported glyphs are rejected. The script face is used only for supported signatures. Embedding Noto Sans in full prevents missing glyphs seen with subsetting and increases file size. Field positions are fractions from the upper-left corner. A text value too long for a box receives a numbered reference to its full value in the completion record. Review placement for overlap before sending.
 
@@ -13,6 +13,12 @@ Limits include 100 pages, eight columns and 100,000 compiled characters. Noto Sa
 Mount a password-protected RSA PKCS#12 file read-only, set `SEAL_PATH` to its path and provide `SEAL_PASSWORD` using a secret manager. Keep keys outside the repository and web root. Test rotation and retain verification certificates. Setting a bad path or password fails completion. Leaving the path unset produces PDFs without embedded operator signatures.
 
 With a key configured, both completed PDF and certificate receive detached SHA-256 CMS signatures over PDF byte ranges. Signing time is a local assertion. No trusted timestamp, embedded revocation store, archival timestamp renewal, external identity validation, PAdES LT/LTA, advanced or qualified status is claimed. The operator key identifies the installation. Each participant’s signature is an electronic act recorded separately.
+
+## Verify files in a browser
+
+Open a completed V2 agreement and select **Verify files**. The browser requests the installation public key, proof and all three PDFs. It verifies the Ed25519 signature, record identifier, SHA-256 fingerprints and ordered history through the completion event. A selected comparison PDF is hashed locally. The evidence ZIP includes a public key, proof, three PDFs, instructions and checksums. Preserve any supporting attachments separately.
+
+A compromised installation could replace its public key and evidence together. Verify the pack offline using an independently authenticated copy of the original public key. An unsupported browser or a changed key can prevent verification. Review embedded operator signatures independently. The browser check makes no determination about signer identity or certificate trust.
 
 ## Verification
 

@@ -55,10 +55,10 @@ The first command suite includes database-backed identity, mailbox and model bou
 Start the compiled server against the browser database in this shell.
 
 ```sh
-DATABASE_URL="$TEST_BASE/pactora_browser_test" npm start
+ALLOW_MULTIPLE_WORKSPACES=true DATABASE_URL="$TEST_BASE/pactora_browser_test" npm start
 ```
 
-In another terminal set the same APP_URL and temporary SETUP_KEY, then run `npm run test:e2e`. The tests create synthetic workspaces. They open independent browser contexts and save screenshots in output/playwright. Review the files for secrets before sharing. Stop the server after the run.
+In another terminal set the same APP_URL and temporary SETUP_KEY, then run `npm run test:e2e`. The tests create synthetic workspaces. Multiple workspace setup is enabled here only to isolate browser cases. The default single-owner path is exercised separately in the bootstrap suite. The browser tests also save a synthetic evidence ZIP. Never share a ZIP created with real data. They open independent browser contexts and save screenshots in output/playwright. Review the files for secrets before sharing. Stop the server after the run.
 
 A disposable RSA PKCS#12 configuration was also supplied to the browser server for the reported operator-sealed run. Use [the PDF checks](PDF.md) and [standalone verifier](API.md) on those outputs. The ordinary suite works without a key. Without one it cannot demonstrate an embedded operator signature.
 

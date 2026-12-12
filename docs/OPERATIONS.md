@@ -26,7 +26,7 @@ docker compose up --build -d --wait
 curl --fail http://127.0.0.1:4317/health
 ```
 
-Open [the local application](http://127.0.0.1:4317) and create the first workspace using the setup key. Use the exact configured origin. Clear `SETUP_KEY` once provisioned and recreate the app with `docker compose up -d --force-recreate app`. While configured, that shared key authorises creation of additional workspaces. Invitations remain separate.
+Open [the local application](http://127.0.0.1:4317) and create the first workspace using the setup key. Use the exact configured origin. Clear `SETUP_KEY` once provisioned and recreate the app with `docker compose up -d --force-recreate app`. Setup closes after the first workspace, even if the key remains configured. Only setting `ALLOW_MULTIPLE_WORKSPACES=true` explicitly permits further provisioning with the same key. Keep this disabled outside deliberate provisioning. Invitations remain separate.
 
 The PostgreSQL image creates the role and password only when initialising an empty data volume. Editing the file later will not rotate database credentials. Coordinate password changes with the database administrator. Keep `SECRET` stable. It protects stored secrets, signing links, routing commitments and the evidence signing key. Losing it can prevent validation and decryption. Retain it separately in a protected recovery vault. Pin public verification material outside this installation. Never publish the resolved Compose configuration, logs containing recipient links or unredacted backups.
 
@@ -38,6 +38,14 @@ The PostgreSQL image creates the role and password only when initialising an emp
 - `SEAL_PATH` must refer to a readable PKCS#12 file **inside** the application container. Mount a secret from outside the repository using a private Compose override, for example a read-only file at `/run/secrets/operator.p12`. Grant the container's Node user read access to the file. Provide `SEAL_PASSWORD` separately. See [PDF verification](PDF.md). No certificate is bundled.
 - Compose uses a named PostgreSQL data volume. Protect the host and encrypted storage, restrict Docker control privileges and use network isolation. The outbound network permits egress. An operator must restrict egress for a private deployment.
 - For a standalone long-running Node installation use `npm ci`, `npm run build`, then `npm start` from the repository root. Provide a private `DATABASE_URL`, `SECRET`, `APP_URL` and initial `SETUP_KEY`. The standalone listener defaults to loopback. Apply the same origin and transport controls to externally hosted PostgreSQL. The schema initialiser requires DDL privileges on the application schema.
+
+## Before upgrading to alpha.2
+
+Drain and reconcile pending deliveries on the previous build before upgrading. Stop traffic and workers, then make a verified backup and protect the corresponding keys. New jobs authenticate encrypted content, destination, job ID, type and document. **Pending jobs created by older builds lack this authentication and the new worker cancels them.** Review delivery history. If necessary, replace links, request fresh codes and reconcile mail, completed copies and webhook deliveries individually. Check overdue tasks and renewal alerts manually. A delivery already submitted cannot be recalled.
+
+Startup checks a fingerprint of the three schema scripts in the database under a transaction lock. Identical builds skip repeated table alterations. Changed schema scripts still need an exclusive maintenance window. The fingerprint does not detect manual database changes. Never edit the marker to bypass an upgrade.
+
+Owners should enrol an authenticator under **Settings → Security & access** and store the eight recovery codes separately. Each recovery code works once alongside the password. Recovery invalidates other sessions. Replace codes with a current password and authenticator. Keep access to the original authenticator until a replacement procedure is agreed. There is no automated reset for a forgotten password or loss of all factors. Suspended accounts lose workspace access. Separately review and revoke any active recipient authority.
 
 ## Backup
 
@@ -71,7 +79,7 @@ Separately preserve deployment configuration, exact release, `SECRET`, operator 
 
 ## Restore and rollback
 
-1. Take the application and delivery workers offline in the isolated recovery environment. Block network egress. Restored jobs, sessions and recipient links can remain active. Restore only trusted dumps after authenticating their checksums.
+1. Take the application and delivery workers offline in the isolated recovery environment. Block network egress. Restored jobs, sessions, recovery codes, one-time copy grants and recipient links can become active again. Reconcile and revoke restored credentials before reopening access. Restore only trusted dumps after authenticating their checksums.
 2. Provision a fresh empty database with the intended role as owner and the same PostgreSQL major version. Point libpq at that isolated cluster and verify its address. Set `PGUSER` to the application owner. Never target the source or an existing installation.
 3. Run the restore with explicit name confirmation. The script refuses a nonempty target, checks file hashes and restores in one transaction without restoring ownership or ACLs. It then matches counts and row digests against the backup. A mismatch after commit requires a new recovery database. Keep the failed one offline for investigation.
 
@@ -95,3 +103,5 @@ A separate production-dependency install with Node 22.23.4 served the compiled c
 On application commit 3168130 the updated schema restored into a separate fresh PostgreSQL 17.3 database. All 24 public table counts and digests matched the exported snapshot, including five documents, fourteen revisions, three decisions, one membership change, twenty-five audit events and two completed records. A read-only verification pass checked every event chain and both evidence packages and decision receipts. A second SQL pass found no mismatched original or final PDF hashes. This complements the earlier refusal tests. No production data was present.
 
 A clean archive of the same commit passed npm ci, the production build, development dependency removal and a standalone production-mode launch against another empty database. It served root and health, denied unauthenticated access, provisioned a synthetic workspace and rendered its first PDF. Only loopback ingress was used.
+
+The alpha.2 restore on 12 December 2026 used an isolated PostgreSQL 17.3 database. The exported and restored manifests matched on all 27 public tables. The read-only application check verified six documents, 26 events, three decisions and two completed packages. Both stored PDF hash queries found zero mismatches. The source contained synthetic data only.

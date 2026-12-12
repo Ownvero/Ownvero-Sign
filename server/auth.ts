@@ -274,3 +274,4 @@ export function member(
     respond(res, data);
   };
 }
+export {verify as verifyMfa}

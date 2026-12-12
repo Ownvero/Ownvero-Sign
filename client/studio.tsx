@@ -1,3 +1,4 @@
+import { Distribution } from "./distribution";
 import {
   useEffectEvent,
   useState,
@@ -595,6 +596,19 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
             {tab === "Recipients" && (
               <>
                 <h2>Signing order</h2>
+                <Distribution
+                  enabled={
+                    parties.length === 1 &&
+                    parties[0].role === "signer" &&
+                    !codes[0]
+                  }
+                  id={doc.id}
+                  existing={doc.formUrl}
+                  save={async () => {
+                    await save();
+                    return revision.current;
+                  }}
+                />
                 <p>
                   Approvers review first. Recipients at the same step can sign
                   together. Every mark appears on the signature page.

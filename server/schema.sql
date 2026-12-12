@@ -18,3 +18,4 @@ create table if not exists api_keys(hashed text primary key,member uuid referenc
 create table if not exists requests(org uuid references spaces,key text,hash text,doc uuid references docs on delete cascade,primary key(org,key));
 create table if not exists legacy_archive(org uuid references spaces,legacy_id text,doc uuid references docs,manifest jsonb,primary key(org,legacy_id));
 create table if not exists legacy_files(doc uuid references docs,location text,bytes bytea,sha text,primary key(doc,location));
+create table if not exists forms(doc uuid primary key references docs on delete cascade,revision int,nonce text unique,expires timestamptz);

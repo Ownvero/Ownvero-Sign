@@ -1,3 +1,4 @@
+import { StartForm } from "./distribution";
 import "@astryxdesign/core/reset.css";
 import "@astryxdesign/core/astryx.css";
 import { Theme } from "@astryxdesign/core/theme";
@@ -227,7 +228,7 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    if (section !== "sign") void refresh();
+    if (section !== "sign" && section !== "form") void refresh();
   }, [refresh, section]);
   const open = (key: string) => go("document/" + key);
   const start = (draft: unknown, parent?: string) =>
@@ -245,7 +246,9 @@ function App() {
   return (
     <Theme theme={themes.stone} mode={dark ? "dark" : "light"}>
       <article className="pact" data-mode={dark ? "dark" : "light"}>
-        {section === "sign" ? (
+        {section === "form" ? (
+          <StartForm key={id} token={id} />
+        ) : section === "sign" ? (
           <Signing key={id} token={id} />
         ) : data === null ? (
           <Login refresh={refresh} />

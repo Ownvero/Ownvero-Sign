@@ -1,3 +1,6 @@
+import { create, version } from "./drafts.js";
+import { distribution, formLink } from "./distribution.js";
+import { mailboxes, mailAvailable } from "./mailboxes.js";
 import { links, workflow } from "./workflow.js";
 import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
@@ -15,12 +18,9 @@ import {
   pool,
   Problem,
   rows,
-  sha,
-  smtp,
   summarySQL,
-  type DB,
 } from "./db.js";
-import { draftSchema, type User } from "../shared/model.js";
+import { draftSchema } from "../shared/model.js";
 export const app = express();
 app.disable("x-powered-by");
 app.use(
@@ -71,6 +71,7 @@ app.use(
 );
 app.use("/api", limit(500), express.json({ limit: "22mb" }));
 authentication(app);
+mailboxes(app);
 app.get(
   "/api/workspace",
   member("read", async (db, u, req) => {
@@ -78,7 +79,7 @@ app.get(
     const service = !!req.get("authorization");
     return {
       user: u,
-      smtp,
+      smtp: await mailAvailable(db, u.org),
       documents: await rows(
         db,
         summarySQL +
@@ -108,47 +109,6 @@ app.get(
     };
   }),
 );
-async function version(db: DB, id: string) {
-  await db.query(
-    "insert into versions(doc,revision,draft) select id,revision,draft from docs where id=$1",
-    [id],
-  );
-}
-export async function create(db: DB, u: User, input: unknown, key?: string) {
-  const { draft, parent } = z
-    .strictObject({ draft: draftSchema, parent: z.uuid().optional() })
-    .parse(input);
-  if (parent) await getDoc(db, u, parent);
-  const digest = sha(JSON.stringify({ draft, parent }));
-  if (key) {
-    z.string().min(8).max(120).parse(key);
-    await db.query("select pg_advisory_xact_lock(hashtext($1))", [u.org + key]);
-    const found = await one(
-      db,
-      "select * from requests where org=$1 and key=$2",
-      [u.org, key],
-    );
-    if (found) {
-      check(found.hash === digest, "Idempotency key already used", 409);
-      return { id: found.doc };
-    }
-  }
-  const { id } = await one(
-    db,
-    "insert into docs(org,owner,draft,terms,parent) values($1,$2,$3,$4,$5) returning id",
-    [u.org, u.id, draft, draft.terms, parent],
-  );
-  if (key)
-    await db.query("insert into requests values($1,$2,$3,$4)", [
-      u.org,
-      key,
-      digest,
-      id,
-    ]);
-  await version(db, id);
-  await log(db, id, u.email, "Created", parent ? "Related to " + parent : "");
-  return { id };
-}
 app.post(
   "/api/documents",
   member("edit", (db, u, req) =>
@@ -185,7 +145,12 @@ app.get(
       events: await rows(db, auditSQL + "where d.id=$1 order by e.seq desc", [
         id,
       ]),
-      legacy: !!d.final&&!d.proof,links: req.get("authorization") ? [] : await links(db, d, u),
+      formUrl:
+        !req.get("authorization") && u.role !== "viewer"
+          ? await formLink(db, id)
+          : undefined,
+      legacy: !!d.final && !d.proof,
+      links: req.get("authorization") ? [] : await links(db, d, u),
       deliveries: await rows(
         db,
         "select email,state,kind from jobs where doc=$1 order by created desc limit 30",
@@ -216,6 +181,8 @@ app.post(
     return { revision: revision + 1 };
   }),
 );
+app.use("/api/public", limit(10));
+distribution(app);
 workflow(app);
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });

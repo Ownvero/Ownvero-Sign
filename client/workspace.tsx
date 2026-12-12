@@ -1,3 +1,4 @@
+import { Mailboxes } from "./mailboxes";
 import { useState, useEffect } from "react";
 import {
   ArrowUpRight,
@@ -651,11 +652,12 @@ export function SettingsPanel({ data, refresh }: ViewProps) {
         </h2>
         <p>
           {smtp
-            ? "SMTP configured. Open a document to see delivery attempts."
+            ? "Email configured. Open a document to see delivery attempts."
             : "Manual delivery. Copy individual links after sending. Configure SMTP_URL and MAIL_FROM on the server for email delivery."}
         </p>
         {user.role === "owner" && (
           <>
+            <Mailboxes refresh={refresh} />
             <h2>Service keys</h2>
             <section className="inline">
               <Select

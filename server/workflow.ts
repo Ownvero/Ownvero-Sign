@@ -1,3 +1,4 @@
+import { mailAvailable } from "./mailboxes.js";
 import { randomInt } from "node:crypto";
 import type { Express } from "express";
 import { z } from "zod";
@@ -22,7 +23,6 @@ import {
   pending,
   random,
   sha,
-  smtp,
   tx,
   type DB,
   type Doc,
@@ -78,8 +78,9 @@ export async function route(db: DB, d: Doc, actor: string, body: unknown) {
     "This draft changed",
     409,
   );
+  await db.query("delete from forms where doc=$1", [d.id]);
   const { bytes, pages } = await render(compile(d.draft));
-  validateReady(d.draft, pages, smtp);
+  validateReady(d.draft, pages, await mailAvailable(db, d.org));
   const digest = sha(bytes),
     binding = commitment(d.id, digest, d.draft),
     review = d.draft.parties.some((p) => p.role === "approver");
@@ -246,7 +247,7 @@ async function recipient(
   if (action === "otp") {
     check(
       p.otp &&
-        smtp &&
+        (await mailAvailable(db, d.org)) &&
         (!r.requested || Date.now() - r.requested.getTime() > 60000),
       "Wait a minute before requesting another code",
       429,
@@ -393,11 +394,19 @@ export function workflow(app: Express) {
       const kind = z
         .enum(["source", "final", "certificate", "proof", "legacy"])
         .parse(req.params.kind);
-      if(d.final&&!d.proof){
- const record=await one(db,"select manifest->'envelope'->>'evidence_sha256' as evidence from legacy_archive where doc=$1 and org=$2",[d.id,u.org])
- check(record&&record.evidence===sha(d.certificate),'Archive integrity check failed',409)
- }
- if (kind === "legacy") {
+      if (d.final && !d.proof) {
+        const record = await one(
+          db,
+          "select manifest->'envelope'->>'evidence_sha256' as evidence from legacy_archive where doc=$1 and org=$2",
+          [d.id, u.org],
+        );
+        check(
+          record && record.evidence === sha(d.certificate),
+          "Archive integrity check failed",
+          409,
+        );
+      }
+      if (kind === "legacy") {
         const archive = await one(
           db,
           "select manifest from legacy_archive where doc=$1 and org=$2",
@@ -417,7 +426,8 @@ export function workflow(app: Express) {
       const id = z.uuid().parse(req.params.id),
         d = await getDoc(db, u, id),
         action = req.params.action;
-      check(!(d.final&&!d.proof),"Archives are read-only",409);if (action === "route") await route(db, d, u.email, req.body);
+      check(!(d.final && !d.proof), "Archives are read-only", 409);
+      if (action === "route") await route(db, d, u.email, req.body);
       else if (action === "send") {
         check(
           d.status === "Approved" && d.expires > new Date(),

@@ -1,3 +1,4 @@
+import { deliverMailbox, documentMail } from "./mailboxes.js";
 import { createHmac } from "node:crypto";
 import nodemailer from "nodemailer";
 import {
@@ -20,7 +21,7 @@ export async function enqueue(
   text: string,
   dedup?: string,
 ) {
-  if (!smtp && kind !== "Webhook") return;
+  if (kind !== "Webhook" && !(await documentMail(db, id))) return;
   await db.query(
     "insert into jobs(doc,email,kind,payload,dedup) values($1,$2,$3,$4,$5) on conflict do nothing",
     [id, email, kind, encrypt(text), dedup],
@@ -92,10 +93,11 @@ async function sweep(db: DB) {
       );
     }
   }
-  if (!smtp) return;
+
   for (const t of await rows(
     db,
-    `select t.id,t.doc,t.title,t.assigned from tasks t where not done and not notified and due<=current_date limit 25 for update skip locked`,
+    `select t.id,t.doc,t.title,t.assigned from tasks t join docs d on d.id=t.doc where not done and not notified and due<=current_date and ($1::boolean or exists(select 1 from mailboxes b where b.org=d.org)) limit 25 for update of t skip locked`,
+    [smtp],
   )) {
     await enqueue(
       db,
@@ -109,7 +111,8 @@ async function sweep(db: DB) {
   }
   for (const d of await rows(
     db,
-    `select d.id,d.draft->>'title' as title,d.terms->>'end' as enddate,m.email from docs d join members m on m.id=d.owner where d.status='Completed' and nullif(d.terms->>'end','')::date between current_date and current_date+(d.terms->>'notice')::int and not exists(select 1 from jobs where dedup='renew'||d.id::text||(d.terms->>'end')) limit 25`,
+    `select d.id,d.draft->>'title' as title,d.terms->>'end' as enddate,m.email from docs d join members m on m.id=d.owner where d.status='Completed' and ($1::boolean or exists(select 1 from mailboxes b where b.org=d.org)) and nullif(d.terms->>'end','')::date between current_date and current_date+(d.terms->>'notice')::int and not exists(select 1 from jobs where dedup='renew'||d.id::text||(d.terms->>'end')) limit 25`,
+    [smtp],
   )) {
     await enqueue(
       db,
@@ -154,10 +157,6 @@ async function deliver() {
       await result.body?.cancel();
       if (!result.ok) throw Error();
     } else {
-      const mail = nodemailer.createTransport(process.env.SMTP_URL!, {
-        disableFileAccess: true,
-        disableUrlAccess: true,
-      });
       const copy =
         job.kind === "Completed copy"
           ? await tx((db) =>
@@ -168,16 +167,24 @@ async function deliver() {
               ),
             )
           : null;
-      await mail.sendMail({
+      const message = {
         to: job.email,
-        from: process.env.MAIL_FROM,
+
         subject: "PACTORA · " + job.kind,
         text,
         messageId: "<" + job.id + "@pactora.local>",
         attachments: copy
           ? [{ filename: "agreement.pdf", content: copy.final }]
           : [],
-      });
+      };
+      if (!(await deliverMailbox(job.doc, message))) {
+        if (!smtp) throw Error("Mail unavailable");
+        const mail = nodemailer.createTransport(process.env.SMTP_URL!, {
+          disableFileAccess: true,
+          disableUrlAccess: true,
+        });
+        await mail.sendMail({ ...message, from: process.env.MAIL_FROM });
+      }
     }
     await tx((db) =>
       db.query("update jobs set state='Delivered',payload=null where id=$1", [

@@ -137,3 +137,79 @@ test("freeze, approve, send, sign concurrently, reject replay and renew without 
     true,
   );
 });
+test("workspace invitations, restricted viewers, access codes, rotation, decline and tampered file", async () => {
+  const owner = await register(),
+    guest = browser(),
+    viewer = browser();
+  const email = randomUUID() + "@example.org";
+  const { key } = await owner("settings/invite", { email, role: "viewer" });
+  await viewer("setup", {
+    email,
+    password: randomUUID(),
+    key,
+    name: "Read only",
+  });
+  const draft = draftSchema.parse({
+    title: "Protected",
+    body: "One",
+    parties: [party("lee")],
+  });
+  const { id } = await owner("documents", { draft });
+  const path = "documents/" + id;
+  await viewer(path + "/route", { revision: 1 }, 403);
+  await owner(path + "/route", { revision: 1, codes: ["219583"] });
+  assert.equal((await viewer(path)).links.length, 0);
+  const token = fromLink((await owner(path)).links[0].url);
+  await guest("recipient/open", { token, code: "notcorrect" }, 403);
+  await owner(path + "/resend", {});
+  await guest("recipient/open", { token, code: "219583" }, 410);
+  const next = fromLink((await owner(path)).links[0].url);
+  await guest("recipient/decline", {
+    token: next,
+    code: "219583",
+    reason: "Please update date",
+  });
+  assert.equal((await owner(path)).status, "Declined");
+  await guest("recipient/open", { token: next, code: "219583" }, 410);
+  await pool.query("update docs set source='tampered' where id=$1", [id]);
+  await owner(path + "/file/source", undefined, 409);
+});
+test("bulk signing creates distinct envelopes exactly once and supports a revocable reusable form", async () => {
+  const a = await register(),
+    draft = draftSchema.parse({
+      title: "Project",
+      body: "Welcome {{client}}",
+      parties: [party("lee")],
+    });
+  const { id } = await a("documents", { draft });
+  const batch = {
+    key: randomUUID(),
+    revision: 1,
+    recipients: [party("jamie"), party("taylor")].map(({ name, email }) => ({
+      name,
+      email,
+    })),
+  };
+  const path = "documents/" + id;
+  const { ids } = await a(path + "/batch", batch);
+  assert.equal(new Set(ids).size, 2);
+  assert.deepEqual((await a(path + "/batch", batch)).ids, ids);
+  assert.equal((await a("workspace")).documents.length, 3);
+  const { token } = await a(path + "/form", { revision: 1 });
+  const r = await browser()("public/start", {
+    token,
+    email: "alex@example.org",
+    name: "Alex",
+    key: randomUUID(),
+  });
+  assert.equal(
+    (await browser()("recipient/open", { token: fromLink(r.url) })).name,
+    "Alex",
+  );
+  await a(path + "/unpublish", {});
+  await browser()(
+    "public/start",
+    { token, email: "sam@example.org", name: "Sam", key: randomUUID() },
+    410,
+  );
+});

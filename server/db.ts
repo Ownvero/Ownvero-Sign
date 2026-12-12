@@ -35,6 +35,7 @@ export async function init() {
   await tx(async (db) => {
     await db.query("select pg_advisory_xact_lock(774320)");
     await db.query(await readFile("server/schema.sql", "utf8"));
+    await db.query(await readFile("server/mailboxes.sql", "utf8"));
   });
 }
 export class Problem extends Error {

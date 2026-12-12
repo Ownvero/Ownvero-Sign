@@ -382,7 +382,9 @@ export function Workspace({
                 ? (
                     times.reduce(
                       (n, d) =>
-                        n + Date.parse(d.completed??"") - Date.parse(d.sent??""),
+                        n +
+                        Date.parse(d.completed ?? "") -
+                        Date.parse(d.sent ?? ""),
                       0,
                     ) /
                     times.length /
@@ -605,7 +607,28 @@ export function SettingsPanel({ data, refresh }: ViewProps) {
           <article className="row" key={m.id}>
             <b>{m.name}</b>
             <small>{m.email}</small>
-            <small>{m.role}</small>
+            {user.role === "owner" && m.role !== "owner" ? (
+              <Select
+                label={"Access for " + m.name}
+                options={["editor", "viewer", "suspended"]}
+                value={m.suspended ? "suspended" : m.role}
+                onChange={(access) => {
+                  if (
+                    !busy &&
+                    confirm(
+                      "Change " +
+                        m.email +
+                        " to " +
+                        access +
+                        "? This signs them out. Removing editing access also closes their public forms. Existing personal signing links are separate.",
+                    )
+                  )
+                    update("member", { member: m.id, access });
+                }}
+              />
+            ) : (
+              <small>{m.role}</small>
+            )}
           </article>
         ))}
         {user.role === "owner" && (
@@ -630,6 +653,16 @@ export function SettingsPanel({ data, refresh }: ViewProps) {
           </form>
         )}
         <p>Share invitation codes privately. They expire after 48 hours.</p>
+        {data.memberEvents.length > 0 && (
+          <details>
+            <summary>Recent access changes</summary>
+            {data.memberEvents.map((e) => (
+              <p key={e.seq}>
+                {date(e.at)} · {e.actor} changed {e.subject} to {e.access}
+              </p>
+            ))}
+          </details>
+        )}
         {error}
         {result && <output>{result}</output>}
         <h2>

@@ -173,7 +173,7 @@ export function distribution(app: Express) {
       const owner = await one<User>(db, memberSQL + "where m.id=$1", [
         form.owner,
       ]);
-      check(owner.role !== "viewer");
+      check(owner && !owner.suspended && owner.role !== "viewer");
       const id = await issue(
         db,
         owner,

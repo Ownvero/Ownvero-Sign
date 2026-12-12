@@ -231,6 +231,7 @@ export type Summary = {
   hold: boolean;
 };
 export type User = {
+  suspended?: boolean;
   name: string;
   email: string;
   org: string;
@@ -270,6 +271,13 @@ export type Dashboard = {
   assets: Asset[];
   smtp: boolean;
   members: User[];
+  memberEvents: {
+    seq: string;
+    at: string;
+    actor: string;
+    subject: string;
+    access: string;
+  }[];
 };
 export type RecordView = Summary & {
   attachments: { index: number; label: string }[];

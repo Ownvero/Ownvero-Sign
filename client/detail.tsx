@@ -433,11 +433,13 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                         <label className="input">
                           Assigned to
                           <select name="assigned">
-                            {data.members.map((m) => (
-                              <option value={m.email} key={m.id}>
-                                {m.email}
-                              </option>
-                            ))}
+                            {data.members
+                              .filter((m) => !m.suspended)
+                              .map((m) => (
+                                <option value={m.email} key={m.id}>
+                                  {m.email}
+                                </option>
+                              ))}
                           </select>
                         </label>
                         <button type="submit" className="secondary">

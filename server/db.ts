@@ -196,6 +196,6 @@ export const auditSQL =
   "select e.doc as id,d.draft->>'title' as title,e.actor,e.at,e.event,e.detail,e.hash,e.prev from events e join docs d on d.id=e.doc ";
 export const summarySQL = `select d.id,d.status,d.revision,d.draft->>'title' as title,d.updated,d.terms,d.parent,d.sent,d.expires,d.completed,d.hold,d.erase_at as "eraseAt",m.name as owner,array(select d.draft->'parties'->idx->>'name' from decisions where doc=d.id and nonce is not null order by idx) as waiting from docs d join members m on m.id=d.owner `;
 export const memberSQL =
-  "select m.id,m.org,m.name,m.email,m.role,s.name as workspace,m.mfa is not null as mfa from members m join spaces s on m.org=s.id ";
+  "select m.id,m.org,m.name,m.email,m.role,m.suspended,s.name as workspace,m.mfa is not null as mfa from members m join spaces s on m.org=s.id ";
 export const link = (nonce: string) =>
   origin + "/#/sign/" + nonce + "." + mac("sign:" + nonce);

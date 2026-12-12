@@ -101,9 +101,11 @@ export function authentication(app: Express) {
         ).id;
       } else {
         const input = authSchema.parse(req.body);
-        const user = await one(db, "select * from members where email=$1", [
-          input.email,
-        ]);
+        const user = await one(
+          db,
+          "select * from members where email=$1 and not suspended for update",
+          [input.email],
+        );
         const candidate = await password(
           input.password,
           user?.password.split(".")[0],
@@ -186,6 +188,33 @@ export function authentication(app: Express) {
         return {};
       }
       check(u.role === "owner");
+      if (action === "member") {
+        const { member: subject, access } = z
+          .strictObject({
+            member: z.uuid(),
+            access: z.enum(["editor", "viewer", "suspended"]),
+          })
+          .parse(req.body);
+        const changed = await db.query(
+          "update members set suspended=($3='suspended'),role=case when $3='suspended' then role else $3 end where id=$1 and org=$2 and role<>'owner'",
+          [subject, u.org, access],
+        );
+        check(changed.rowCount, "Member unavailable", 404);
+        await db.query("delete from sessions where member=$1", [subject]);
+        await db.query("delete from oidc_factors where member=$1", [subject]);
+        await db.query("delete from oidc_states where member=$1", [subject]);
+        await db.query("delete from api_keys where member=$1", [subject]);
+        if (access !== "editor")
+          await db.query(
+            "delete from forms f using docs d where f.doc=d.id and d.owner=$1",
+            [subject],
+          );
+        await db.query(
+          "insert into member_events(org,actor,subject,access) values($1,$2,$3,$4)",
+          [u.org, u.id, subject, access],
+        );
+        return {};
+      }
       if (action === "invite") {
         const { email, role } = z
           .object({
@@ -265,7 +294,7 @@ export function member(
         check(row, "Sign in to continue", 401);
         u = await one<User>(db, memberSQL + "where m.id=$1", [row.member]);
       }
-      check(u, "Sign in to continue", 401);
+      check(u && !u.suspended, "Sign in to continue", 401);
       check(
         level === "read" ||
           u.role === "owner" ||

@@ -114,9 +114,21 @@ app.get(
         auditSQL + "where d.org=$1 order by e.seq desc limit 150",
         [u.org],
       ),
+      memberEvents:
+        service || u.role !== "owner"
+          ? []
+          : await rows(
+              db,
+              "select e.seq,e.access,e.at,a.name as actor,m.email as subject from member_events e join members a on a.id=e.actor join members m on m.id=e.subject where e.org=$1 order by e.seq desc limit 50",
+              [u.org],
+            ),
       members: service
         ? []
-        : await rows(db, memberSQL + "where m.org=$1", [u.org]),
+        : await rows(
+            db,
+            memberSQL + "where m.org=$1 and (not m.suspended or $2)",
+            [u.org, u.role === "owner"],
+          ),
       assets: service
         ? []
         : await rows(

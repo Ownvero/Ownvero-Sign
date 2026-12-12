@@ -265,4 +265,98 @@ test("title variables and keyboard block arrangement survive refresh", async ({
   await expect(page.locator(".paper").first()).toContainText(
     "Services for Haven",
   );
+  const body = page.getByLabel("Document content");
+  await body.fill("Monthly fee GBP 800. Notice period 14 days.");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await body.fill("Monthly fee GBP 950. Notice period 30 days.");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByTitle("Version history").click();
+  await page.locator("dialog select").selectOption({ index: 1 });
+  await expect(page.getByText("2 body changes")).toBeVisible();
+  await page.screenshot({
+    path: "output/playwright/redline.png",
+    animations: "disabled",
+  });
+  await page.getByRole("button", { name: "Revert change 1" }).click();
+  await expect(page.locator("dialog pre").last()).toContainText(
+    "Monthly fee GBP 800. Notice period 30 days.",
+  );
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByTitle("Undo", { exact: true }).click();
+  await expect(body).toHaveValue("Monthly fee GBP 950. Notice period 30 days.");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+});
+test("an independent account signs by link without sender access, and suspended staff lose their sessions", async ({
+  page,
+  browser,
+}) => {
+  const headers = { origin: process.env.APP_URL || "" };
+  const post = async (who: typeof page, path: string, data: unknown) => {
+    const r = await who.request.post("/api/" + path, { headers, data });
+    expect(r.status(), path).toBe(200);
+    return r.json();
+  };
+  const other = await browser.newPage(),
+    staff = await browser.newPage();
+  const email = randomUUID() + "@example.org";
+  const memberEmail = randomUUID() + "@example.org";
+  await post(page, "setup", {
+    key: process.env.SETUP_KEY,
+    name: "Taylor North",
+    email: randomUUID() + "@example.org",
+    password: randomUUID(),
+    workspace: "Paper Studio",
+  });
+  await post(other, "setup", {
+    key: process.env.SETUP_KEY,
+    name: "Mira Lee",
+    email,
+    password: randomUUID(),
+    workspace: "Atelier",
+  });
+  const { id } = await post(page, "documents", {
+    draft: {
+      title: "Atelier commission",
+      body: "Deliver the completed work by 1 March 2030.",
+      parties: [
+        { email, name: "Mira Lee", role: "signer", order: 1, otp: false },
+      ],
+    },
+  });
+  const path = "documents/" + id;
+  await post(page, path + "/route", { revision: 1 });
+  expect((await other.request.get("/api/" + path)).status()).toBe(404);
+  const { links } = await (await page.request.get("/api/" + path)).json();
+  await other.goto(links[0].url);
+  await other.getByLabel("Your full name").fill("Mira Lee");
+  await other.getByRole("checkbox").check();
+  await other.getByRole("button", { name: "Sign document" }).click();
+  await expect(
+    other.getByRole("heading", { name: "Signature recorded" }),
+  ).toBeVisible();
+  expect(
+    (await other.request.get("/api/" + path + "/file/final")).status(),
+  ).toBe(404);
+  expect(
+    (await page.request.get("/api/" + path + "/file/final")).status(),
+  ).toBe(200);
+  const { key } = await post(page, "settings/invite", {
+    role: "editor",
+    email: memberEmail,
+  });
+  await post(staff, "setup", {
+    key,
+    name: "River Kay",
+    email: memberEmail,
+    password: randomUUID(),
+  });
+  await page.goto("/#/Settings");
+  page.on("dialog", (d) => d.accept());
+  await page.getByLabel("Access for River Kay").selectOption("suspended");
+  await expect(page.getByText("Changes saved", { exact: true })).toBeVisible();
+  await page.getByText("Recent access changes").click();
+  await expect(page.getByText(/changed .* to suspended/)).toBeVisible();
+  expect((await staff.request.get("/api/workspace")).status()).toBe(401);
+  await other.close();
+  await staff.close();
 });

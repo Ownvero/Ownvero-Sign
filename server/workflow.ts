@@ -340,16 +340,19 @@ async function recipient(
       "Requested delegation",
       JSON.stringify(proposal),
     );
-    const owner = await one(db, "select email from members where id=$1", [
-      d.owner,
-    ]);
-    await enqueue(
+    const owner = await one(
       db,
-      d.id,
-      owner.email,
-      "Delegation requested",
-      d.draft.title + " requires review. This request was voided.",
+      "select email from members where id=$1 and not suspended",
+      [d.owner],
     );
+    if (owner)
+      await enqueue(
+        db,
+        d.id,
+        owner.email,
+        "Delegation requested",
+        d.draft.title + " requires review. This request was voided.",
+      );
     return { status: "Voided" };
   }
   if (action === "decline") {
@@ -412,16 +415,19 @@ async function recipient(
       "update docs set status='Approved',updated=now() where id=$1",
       [d.id],
     );
-    const owner = await one(db, "select email from members where id=$1", [
-      d.owner,
-    ]);
-    await enqueue(
+    const owner = await one(
       db,
-      d.id,
-      owner.email,
-      "Approved",
-      d.draft.title + " is ready to send.",
+      "select email from members where id=$1 and not suspended",
+      [d.owner],
     );
+    if (owner)
+      await enqueue(
+        db,
+        d.id,
+        owner.email,
+        "Approved",
+        d.draft.title + " is ready to send.",
+      );
   } else await activate(db, d);
   return { status: next.length ? "Recorded" : "Completed" };
 }
@@ -647,10 +653,11 @@ export function workflow(app: Express) {
           })
           .parse(req.body);
         check(
-          await one(db, "select id from members where org=$1 and email=$2", [
-            u.org,
-            t.assigned,
-          ]),
+          await one(
+            db,
+            "select id from members where org=$1 and email=$2 and not suspended",
+            [u.org, t.assigned],
+          ),
         );
         await db.query(
           "insert into tasks(doc,title,due,assigned) values($1,$2,$3,$4)",

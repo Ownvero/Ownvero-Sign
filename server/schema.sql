@@ -22,3 +22,13 @@ create table if not exists forms(doc uuid primary key references docs on delete 
 alter table docs add column if not exists erase_at timestamptz;
 create table if not exists erasures(org uuid references spaces,doc uuid primary key,erased timestamptz default now());
 create table if not exists delegation(id uuid primary key default gen_random_uuid(),doc uuid unique references docs on delete cascade,idx int,name text,email text,accepted uuid references docs);
+alter table members add column if not exists suspended boolean not null default false;
+create table if not exists member_events(
+  seq bigint generated always as identity primary key,
+  org uuid not null references spaces,
+  actor uuid not null references members,
+  subject uuid not null references members,
+  access text not null check(access in ('editor','viewer','suspended')),
+  at timestamptz not null default clock_timestamp()
+);
+create index if not exists membership_history on member_events(org,seq);

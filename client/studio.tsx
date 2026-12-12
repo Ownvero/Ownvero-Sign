@@ -1,3 +1,5 @@
+import { Redline } from "./redline";
+import { revertChange } from "../shared/redline";
 import { Arrange } from "./arrange";
 import { Distribution } from "./distribution";
 import {
@@ -1108,16 +1110,29 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
               onChange={(v) =>
                 void run(async () => {
                   const doc = await api<RecordView>(path + "?revision=" + v);
-                  compare({ ...doc, revision: +v });
+                  compare((active) =>
+                    active ? { ...doc, revision: +v } : active,
+                  );
                 })
               }
             />
-            <h3>{version.draft.title}</h3>
+            {error}
+            <Redline
+              key={version.revision}
+              before={version.draft.body}
+              body={d.body}
+              disabled={busy}
+              apply={(diff, index) =>
+                change({ body: revertChange(current.current.body, diff, index) })
+              }
+            />
+            <h3>Selected text · {version.draft.title}</h3>
             <pre>{version.draft.body}</pre>
             <h3>Current text</h3>
             <pre>{d.body}</pre>
             <Primary
               label="Restore as draft"
+              disabled={busy}
               action={() => {
                 change(version.draft);
                 compare(undefined);

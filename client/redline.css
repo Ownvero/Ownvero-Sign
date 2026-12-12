@@ -1,0 +1,49 @@
+.pact dialog:has(.redline) {
+  width: min(92vw, 54rem);
+}
+.redline article {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.95;
+}
+.redline p:not(:empty) {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+.redline del {
+  text-decoration: line-through;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 9%, var(--base));
+}
+.redline ins {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  background: var(--tint);
+  color: var(--accent);
+}
+.pact .redline button {
+  display: inline-block;
+  min-height: 1.75rem;
+  margin-inline: 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.125rem 0.5rem;
+  color: var(--accent);
+  background: var(--rail);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.pact .redline button:hover {
+  background: var(--tint);
+}
+.redlineLabel {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

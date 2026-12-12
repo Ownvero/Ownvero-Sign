@@ -217,7 +217,7 @@ async function finish(req: Request, res: Response) {
     const result = await tx(async (db) => {
       const user = await one(
         db,
-        "select m.id,m.mfa from oidc_links l join members m on m.id=l.member where l.issuer=$1 and l.subject=$2 for update",
+        "select m.id,m.mfa from oidc_links l join members m on m.id=l.member where l.issuer=$1 and l.subject=$2 and not m.suspended for update",
         pair,
       );
       if (!user) return null;
@@ -321,7 +321,7 @@ export function oidc(app: Express) {
       const row = await one(
         db,
         `select f.member,m.email,m.mfa from oidc_factors f join members m on m.id=f.member
-    where f.hashed=$1 and f.client_hash=$2 and f.expires>now() and f.attempts<5 for update`,
+    where not m.suspended and f.hashed=$1 and f.client_hash=$2 and f.expires>now() and f.attempts<5 for update`,
         [hashed, settings.hash],
       );
       if (!row?.mfa) return null;

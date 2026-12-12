@@ -111,7 +111,7 @@ async function sweep(db: DB) {
 
   for (const t of await rows(
     db,
-    `select t.id,t.doc,t.title,t.assigned from tasks t join docs d on d.id=t.doc where not done and not notified and due<=current_date and ($1::boolean or exists(select 1 from mailboxes b where b.org=d.org)) limit 25 for update of t skip locked`,
+    `select t.id,t.doc,t.title,t.assigned from tasks t join docs d on d.id=t.doc where not done and not notified and due<=current_date and exists(select 1 from members m where m.org=d.org and m.email=t.assigned and not m.suspended) and ($1::boolean or exists(select 1 from mailboxes b where b.org=d.org)) limit 25 for update of t skip locked`,
     [smtp],
   )) {
     await enqueue(
@@ -126,7 +126,7 @@ async function sweep(db: DB) {
   }
   for (const d of await rows(
     db,
-    `select d.id,d.draft->>'title' as title,d.terms->>'end' as enddate,m.email from docs d join members m on m.id=d.owner where d.status='Completed' and ($1::boolean or exists(select 1 from mailboxes b where b.org=d.org)) and nullif(d.terms->>'end','')::date between current_date and current_date+(d.terms->>'notice')::int and not exists(select 1 from jobs where dedup='renew'||d.id::text||(d.terms->>'end')) limit 25`,
+    `select d.id,d.draft->>'title' as title,d.terms->>'end' as enddate,m.email from docs d join members m on m.id=d.owner where not m.suspended and d.status='Completed' and ($1::boolean or exists(select 1 from mailboxes b where b.org=d.org)) and nullif(d.terms->>'end','')::date between current_date and current_date+(d.terms->>'notice')::int and not exists(select 1 from jobs where dedup='renew'||d.id::text||(d.terms->>'end')) limit 25`,
     [smtp],
   )) {
     await enqueue(

@@ -1,0 +1,20 @@
+create table if not exists spaces(id uuid primary key default gen_random_uuid(), name text not null);
+create table if not exists members(id uuid primary key default gen_random_uuid(),org uuid references spaces not null,name text not null,email text unique not null,password text not null, role text not null check(role in ('owner','editor','viewer')),mfa text, pending text,last_step bigint);
+create table if not exists sessions(hashed text primary key,member uuid references members,expires timestamptz default now()+interval '12 hours',seen timestamptz default now());
+create table if not exists invites(hashed text primary key,org uuid references spaces,email text not null,role text not null,expires timestamptz default now()+interval '48 hours');
+create table if not exists docs(id uuid primary key default gen_random_uuid(),org uuid references spaces not null,owner uuid references members not null,parent uuid references docs,created timestamptz default now(),updated timestamptz default now(),status text not null default 'Draft',draft jsonb not null,revision int not null default 1,terms jsonb not null,hold boolean default false,
+ source bytea,final bytea,certificate bytea,proof jsonb,digest text,commitment text,fingerprint text,sealed boolean default false,expires timestamptz,sent timestamptz,completed timestamptz,next_reminder timestamptz);
+create index if not exists workspace_docs on docs(org,updated desc);
+create index if not exists doc_search on docs using gin(to_tsvector('simple',coalesce(draft->>'title','')||' '||coalesce(draft->>'body','')));
+create table if not exists versions(doc uuid references docs on delete cascade,revision int,draft jsonb not null,at timestamptz default now(),primary key(doc,revision));
+create table if not exists decisions(doc uuid references docs on delete cascade,idx int,at timestamptz,mark text,answers jsonb,nonce text unique,code text,otp text,valid timestamptz,attempts int default 0,requested timestamptz,primary key(doc,idx));
+create table if not exists events(seq bigint generated always as identity primary key,doc uuid references docs on delete cascade,actor text,event text,detail text,at text,prev text,hash text);
+create index if not exists doc_events on events(doc,seq);
+create table if not exists tasks(id uuid primary key default gen_random_uuid(),doc uuid references docs on delete cascade,title text,due date,assigned text,done boolean default false,notified boolean default false);
+create table if not exists assets(id uuid primary key default gen_random_uuid(),org uuid references spaces,kind text,name text,data text);
+create table if not exists jobs(id uuid primary key default gen_random_uuid(), doc uuid references docs on delete cascade,email text,kind text,payload text,state text default 'Queued',attempts int default 0,available timestamptz default now(),created timestamptz default now(),dedup text unique);
+create index if not exists queue on jobs(available) where state in ('Queued','Retry','Sending');
+create table if not exists api_keys(hashed text primary key,member uuid references members,scope text,created timestamptz default now());
+create table if not exists requests(org uuid references spaces,key text,hash text,doc uuid references docs on delete cascade,primary key(org,key));
+create table if not exists legacy_archive(org uuid references spaces,legacy_id text,doc uuid references docs,manifest jsonb,primary key(org,legacy_id));
+create table if not exists legacy_files(doc uuid references docs,location text,bytes bytea,sha text,primary key(doc,location));

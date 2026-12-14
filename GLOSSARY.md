@@ -9,3 +9,8 @@
 **Seal** — The operator's integrity protection over a completed record.
 **Agreement** — A completed envelope with lifecycle information.
 **Renewal** — A new term associated with an existing agreement.
+
+**Contract request** — A member’s brief awaiting an editor’s decision to create a draft or decline.
+**Discussion** — A bounded exchange about selected wording on one draft revision.
+**Workspace review** — An authenticated internal decision required by a workspace rule before sending. Separate from a recipient approval.
+**Archive** — A reversible repository state that stops renewal tracking while preserving signed files and outstanding obligations.

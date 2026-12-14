@@ -833,7 +833,7 @@ export function SettingsPanel({ data, refresh }: ViewProps) {
                         m.email +
                         " to " +
                         access +
-                        "? This signs them out. Removing editing access also closes their public forms. Existing personal signing links are separate.",
+                        "? This signs them out. Removing editing access also closes their public forms and discussion links. Existing personal signing links are separate.",
                     )
                   )
                     update("member", { member: m.id, access });

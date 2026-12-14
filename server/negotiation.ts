@@ -25,7 +25,11 @@ const passage = z
   .min(1)
   .max(3000)
   .refine(
-    (s) => s.trim() && !/[\uD800-\uDFFF]/u.test(s) && !/[{}\[\]\u0000]/.test(s),
+    (s) =>
+      s.trim() &&
+      !/[\uD800-\uDFFF]/u.test(s) &&
+      !/[{}[\]]/.test(s) &&
+      !s.includes("\0"),
     "Select plain text without variable or asset markers",
   );
 const token = z.string().regex(/^[\w-]{43}$/);
@@ -45,6 +49,7 @@ const internal = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("accept"), room, turn, revision }),
 ]);
 type Message = {
+  turn: number;
   sender: "Guest" | "Team";
   comment: string;
   proposal?: string;
@@ -71,11 +76,15 @@ async function post(
   r: Room,
   actor: string,
   expected: number,
-  message: Omit<Message, "at">,
+  message: Omit<Message, "at" | "turn">,
 ) {
   check(r.messages.length === expected, stale, 409);
   check(expected < 40, "Start another discussion to continue", 409);
-  const entry = { ...message, at: new Date().toISOString() };
+  const entry = {
+    ...message,
+    turn: expected + 1,
+    at: new Date().toISOString(),
+  };
   r.messages.push(entry);
   await db.query("update negotiation_rooms set messages=$2 where id=$1", [
     r.id,
@@ -124,6 +133,13 @@ export function negotiation(app: Express) {
       check(d.status === "Draft" && !d.erase_at, gone, 410);
       if (action.action === "share") {
         const { excerpt, start } = action;
+        check(
+          await one(
+            db,
+            "select 1 from members where id=$1 and org=$2 and role<>'viewer' and not suspended for share",
+            [u.id, u.org],
+          ),
+        );
         check(
           action.revision === d.revision &&
             d.draft.body.slice(start, start + excerpt.length) === excerpt,
@@ -223,10 +239,19 @@ export function negotiation(app: Express) {
           [hashed],
         );
         check(doc, gone, 410);
+        // Suspension locks the creator before closing rooms. Take locks in that order.
+        check(
+          await one(
+            db,
+            "select 1 from members where id=(select creator from negotiation_rooms where hashed=$1) and not suspended and role<>'viewer' for share",
+            [hashed],
+          ),
+          gone,
+          410,
+        );
         const r = await one<Room>(
           db,
-          active +
-            "and r.doc=$1 and r.hashed=$2 for update of r for share of m",
+          active + "and r.doc=$1 and r.hashed=$2 for update of r",
           [doc.id, hashed],
         );
         check(r, gone, 410);

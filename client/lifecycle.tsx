@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { VStack } from "@astryxdesign/core/Stack";
 import { emptyTerms, type Terms } from "../shared/model";
 import { api, date, Input, Primary, useAction, type ViewProps } from "./ui";
@@ -21,10 +21,13 @@ export function Intake({ data, open }: Pick<ViewProps, "data" | "open">) {
     [terms, change] = useState(emptyTerms),
     [notice, tell] = useState("");
   const { error, busy, run } = useAction();
-  const load = async () => list(await api<IntakeRequest[]>("intake"));
+  const load = useCallback(
+    async () => list(await api<IntakeRequest[]>("intake")),
+    [],
+  );
   useEffect(() => {
     void run(load);
-  }, [run]);
+  }, [load, run]);
   const pending = items?.filter((r) => !r.doc && !r.reason);
   return (
     <details>

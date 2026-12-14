@@ -263,3 +263,24 @@ test("negotiation guests see only a selected passage and cannot edit, vote or re
   await a(path + "/save", { draft, revision: 2 });
   await g("discussion", { token: stale.url.split("/").at(-1) }, 410);
 });
+
+test("restoring an editor does not restore guest access they previously created", async () => {
+  const a = await register(),
+    { client: e, user } = await invite(a, "editor"),
+    g = browser();
+  const { id } = await a("documents", {
+    draft: { title: "Warranty", body: "Scope" },
+  });
+  const { url } = await e("documents/" + id + "/room", {
+    action: "share",
+    revision: 1,
+    start: 0,
+    excerpt: "Scope",
+  });
+  const link = { token: url.split("/").at(-1) };
+  await g("discussion", link);
+  await a("settings/member", { member: user.id, access: "suspended" });
+  await g("discussion", link, 410);
+  await a("settings/member", { member: user.id, access: "editor" });
+  await g("discussion", link, 410);
+});

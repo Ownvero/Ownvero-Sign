@@ -16,6 +16,7 @@ type Exchange = {
   excerpt: string;
   expires: string;
   messages: {
+    turn?: number;
     sender: "Team" | "Guest";
     at: string;
     proposal?: string;
@@ -72,8 +73,8 @@ function Thread({
       <small>Shared passage · Expires {date(room.expires)}</small>
       <pre>{room.excerpt}</pre>
       <section aria-live="polite">
-        {room.messages.map((m, i) => (
-          <article key={m.at + i}>
+        {room.messages.map((m) => (
+          <article key={m.turn ?? m.at}>
             <b>{m.sender}</b> · <small>{new Date(m.at).toLocaleString()}</small>
             <p>{m.comment}</p>
             {m.proposal && <Changes before={room.excerpt} after={m.proposal} />}

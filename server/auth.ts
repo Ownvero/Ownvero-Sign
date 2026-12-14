@@ -334,11 +334,16 @@ export function authentication(app: Express) {
         await db.query("delete from oidc_factors where member=$1", [subject]);
         await db.query("delete from oidc_states where member=$1", [subject]);
         await db.query("delete from api_keys where member=$1", [subject]);
-        if (access !== "editor")
+        if (access !== "editor") {
           await db.query(
             "delete from forms f using docs d where f.doc=d.id and d.owner=$1",
             [subject],
           );
+          await db.query(
+            "update negotiation_rooms set closed=clock_timestamp() where creator=$1 and closed is null",
+            [subject],
+          );
+        }
         await db.query(
           "insert into member_events(org,actor,subject,access) values($1,$2,$3,$4)",
           [u.org, u.id, subject, access],

@@ -1,8 +1,33 @@
 # Defect register
 
+## Open gates · 14 December 2026 · 2.0.0-rc.1
+
+**R01–R04 remain P0 blockers for external use or customer cutover.** R05–R12 and R14 are P1 issues. Each needs engineering work, target verification or an explicitly narrowed release scope. R13 is a quality issue. The entries below track the implementation through [e8f504b](https://github.com/kierantrestain/PACTORA/tree/e8f504be87f32a8e440cd05f6577b33dc395d56a). The [build report](FINAL_BUILD_REPORT.md) records the actual test runs.
+
+| ID | Priority | Change since alpha.2 | Evidence still needed |
+|---|---|---|---|
+| R01 | P0 | [Image, PDF and Word workers](docs/UPLOADS.md) use Linux resource limits and isolated namespaces or a networkless Compose service. Non-Linux loopback workers have weaker isolation. | Demonstrate effective limits, filesystem and network denial, hostile workload recovery and safe resource use on each target. Keep untrusted files out of weaker modes. |
+| R02 | P0 | [Workspace rehearsal](MIGRATION_GUIDE.md) adds schema checks, a reviewed inventory, file and audit reconciliation, selected mappings and rollback on synthetic data. | Use an authorised offline copy to resolve active workflows, access, grants, unsupported builders, provider queues and changes after the snapshot. Keep V1 available until continuity and rollback are approved. |
+| R03 | P0 | [Signing policies](server/assurance.ts) include private mail and a member authenticator. [Key rotation and pinned verification](docs/KEYS.md) separate encryption, evidence and operator certificates. | Manual and code modes still expose links to authorised senders. Approve assurance by transaction, verify external key custody, backup, compromise response and independent anchoring. Preserve the original HMAC secret. |
+| R04 | P0 | [Encrypted backups](docs/BACKUP.md) authenticate a specific snapshot and signer before restore. [Shared throttling](server/throttle.ts) and offline [reconciliation](scripts/reconcile.ts) add operational controls. | Independently review ingress, egress, tenant boundaries, privacy, retention of intake, discussions, payments and backups, erasure and measured disaster recovery. |
+| R05 | P1 | [Compose](compose.yaml) separates parser and database, provides health checks and enables database-backed limits. | Qualify installation, upgrades and rollback on AMD64 and ARM64, native operating systems and any hosted profile. Test schema changes under maintenance, real proxy identity, pooling and payload ceilings. |
+| R06 | P1 | [Shared mailbox](docs/MAILBOXES.md), [OIDC](docs/SSO.md) and [optional inference](docs/INTELLIGENCE.md) have controlled fixture paths. | Exercise approved tenants, revocation, refresh, account restrictions, size limits, service failure and reconciliation. Local SMTP evidence cannot demonstrate inbox receipt. |
+| R07 | P1 | [Original bytes and protected-content handling](docs/UPLOADS.md), direct editing, named versions, image descriptions and [single-script RTL output](tests/rtl.test.ts). | Validate Word fidelity, PDF text and annotation preservation, mixed scripts, accessible reading order, raster alternatives, field placement and print across independent viewers. |
+| R08 | P1 | [Request intake, passage negotiation, named internal review, linked changes, recurring obligations, escalation and bulk archive](docs/LIFECYCLE.md). | Validate contributor independence, classification controls, simultaneous editing, guest identity and retention, change tracking, recurrence rules and customer operations. Guest authority is limited to a passage. |
+| R09 | P1 | [Optional one-time Checkout](docs/PAYMENTS.md) checks authenticated events, amount, currency, failures, duplicates and cumulative refunds. | Verify a real authorised sandbox, out-of-order reconciliation and interrupted session creation. Trusted time, archival revocation, qualified connectors and independent trust assessment remain open. |
+| R10 | P1 | [Scheduled release](server/workflow.ts) rechecks frozen requests. [Worker](server/jobs.ts) checks current grants, overdue tasks, renewal dates and archive state. [Participant recovery](server/receipts.ts) handles interrupted submissions. | Verify real provider retries, acknowledgement loss and cancellation. A submitted message cannot be recalled. Investigate active recipient links independently of account suspension. |
+| R11 | P1 | [Paged catalogue measurements](PERFORMANCE_REPORT.md) cover up to one million synthetic drafts. A workspace lookup at that size took 27.8 seconds. | Page interactive workspace and review lists. Sustain mixed tenants, realistic PDFs and attachments, concurrent signing, worker interruptions, retention and recovery within agreed limits. |
+| R12 | P1 | Browser cases now cover [guest review and renewal](tests/lifecycle.spec.ts), [personalised distribution and recovery](tests/distribution.spec.ts), [editing and keyboard navigation](tests/studio.spec.ts). | Check the exact browser results in the build report. Complete physical-device, keyboard, zoom, screen reader, touch, field-combination and timed usability trials. |
+| R13 | P2 | [Studio, signing and recovery](client/main.tsx) load on demand. | Measure initial bundle and interaction cost after splitting. Check remaining CSS diagnostics and visual regressions at target widths and in both themes. |
+| R14 | P1 | [Owner transfer and password recovery](tests/authority.integration.ts) require two factors and revoke sessions. | Rehearse loss of both factors, managed replacement, individual sender permissions and organisation-specific identity restrictions. Verify account uniqueness and single-owner continuity with administrators. |
+
+## Historical findings · 12 December 2026 · 2.0.0-alpha.2
+
+This preserved snapshot explains the original defects and prior local fixes. The table above supersedes its open-state descriptions. Version-specific links can be read at [checkpoint e1a4144](https://github.com/kierantrestain/PACTORA/tree/e1a4144f4be7113bd894853bc8953be2ba47c0c6).
+
 The impact and priorities below apply to the evaluation build. P0 blocks public use or customer cutover. P1 needs resolution or a narrower agreed launch scope. P2 is a quality improvement. A locally resolved item can still need production monitoring.
 
-## Open
+### Open in alpha.2
 
 | ID | Priority | Finding | Required evidence to close |
 |---|---|---|---|
@@ -21,7 +46,7 @@ The impact and priorities below apply to the evaluation build. P0 blocks public 
 | R13 | P2 | CSS specificity diagnostics and a large initial JavaScript chunk remain | Review cascade ordering against screenshots and profile route-level splitting before changing the bundle |
 | R14 | P1 | Administration has one owner per new workspace, shared mail, a global email identity and no automated password reset or lost-factor replacement. One-use codes support password login | Verify recovery and ownership transfer, auditable invitation management and organisational account policies before wider onboarding |
 
-## Reproduced and resolved locally
+### Reproduced and resolved locally by alpha.2
 
 | ID | Observed problem | Change and regression evidence |
 |---|---|---|

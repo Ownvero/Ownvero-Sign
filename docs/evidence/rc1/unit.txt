@@ -1,0 +1,82 @@
+
+> pactora@2.0.0-rc.1 test
+> tsx --test tests/*.test.ts
+
+✔ frozen rule evaluation reports exact extraction, citation fidelity, retrieval, abstention and clause changes (49.662101ms)
+ℹ Lease missed 3 Notice three months
+ℹ Agency missed first passage
+ℹ Procurement missed first passage
+ℹ Confidentiality missed first passage
+ℹ Confidentiality missed 2 Obligation
+ℹ Translation missed 1 Amount €1.250,50
+ℹ Translation missed 2 Obligation
+ℹ Translation missed 3 Obligation
+ℹ {"documents":12,"expected":36,"proposed":31,"correct":31,"retrieved":9,"abstained":12,"citations":63,"contrasts":12}
+✔ extracts actual dates, notice, payment, risk and unresolved fields with original line numbers (12.682337ms)
+✔ lexical questions return ranked original passages, and abstain on unrelated requests (3.723125ms)
+✔ organisation rules require the complete approved line, preserving negation and punctuation (1.830811ms)
+✔ the agreement calendar uses signed terms, includes open tasks only for visible records and subtracts calendar days across leap day (11.98671ms)
+✔ zero notice produces one expiry, invalid dates are ignored and DST has no effect (0.352981ms)
+✔ month pages start on Monday, align leap days, cross year boundaries and reject impossible months (1.272538ms)
+✔ iCalendar export uses date-only entries, folds Unicode safely, escapes text and omits assignee addresses (1.172769ms)
+✔ approval gates parallel signing and later witnesses, copy never signs (1.878469ms)
+✔ round each line tax half-up in pennies, honour deselection and use literal substitutions (17.33137ms)
+✔ frame permission is restricted to the embedded route and configured origin (3076.259224ms)
+✔ deal quote handoff reconciles every line, rejects rounding differences and binds explicit review (23.961618ms)
+✔ approved contact handoff omits unreviewed or inferred channels (1.453815ms)
+✔ business and workforce proposals bind review and an approver without routing (20.966428ms)
+✔ rejects trailing bytes after the image and accepts an ordinary PNG afterwards (801.066853ms)
+✔ native decoding runs in a separate process without inherited environment and strips image metadata (976.982291ms)
+✔ at most two decoder jobs run at once and excessive pending uploads fail promptly (3.129796ms)
+✔ animated, oversize, mismatched, truncated and corrupt images fail safely (2218.308522ms)
+✔ a saturated queue drops expired requests before they can launch (21.137426ms)
+✔ Linux parser cannot reach the host listener or read the host workspace even without Node permissions (492.528525ms)
+✔ offline review retains source references and rejects impossible dates (6.941325ms)
+✔ only configured endpoints receive individually authorised requests, and every finding cites existing source text (107.123096ms)
+✔ workspace review is read-only, scoped and rejects unsolicited model calls (866.394956ms)
+✔ embedding results resolve only authorised line numbers, reject malformed vectors, and abstain on disjoint vectors (21.375012ms)
+✔ optional model limits disclosure, rejects instructions and never accepts returned tools (0.702109ms)
+✔ freeform drafting sends only a user brief and rejects document directives (8.862589ms)
+✔ new encryption is independent of the authority key and retains an explicit read key during rotation (10.802701ms)
+✔ only pinned historical public keys survive evidence rotation, including alpha proofs (104.136531ms)
+✔ the launcher creates one private installation, keeps existing keys and refuses unsafe or missing files (56.470047ms)
+✔ only loopback port numbers can be selected, with no shell or database overrides (17.145129ms)
+✔ setup code is never added to redirected output or shown for a configured workspace (0.654897ms)
+✔ OAuth URL binds S256 to the verifier and requests delegated send only (2.957489ms)
+✔ MIME mail is encoded for each API and failed submissions are not acknowledged (116.480027ms)
+✔ owner OAuth state is browser bound, one-use and tenant scoped. Refresh tokens rotate and disconnect clears local authority (652.080512ms)
+✔ money respects whole yen and thousandths, and recurring revenue excludes setup and optional lines (37.780703ms)
+✔ only an explicitly configured HTTPS issuer is accepted (4.381959ms)
+✔ local signed OIDC responses require deliberate linking, signed tokens and a separate local factor (6385.563006ms)
+✔ the same multilingual text, table and explicit break produce the same two review pages (2943.552678ms)
+✔ an imported page keeps its landscape ratio and stays separate from following body text (1835.175321ms)
+✔ invalid images and unsupported characters fail explicitly (2352.419796ms)
+✔ completion appends marks and produces a certificate without altering the frozen original (4302.242362ms)
+✔ real PDF byte ranges authenticate with an ephemeral operator key and fail after a byte changes (6867.639579ms)
+✔ signature validation accepts supported scripts and rejects invalid input before recording a decision (750.375809ms)
+✔ empty or transparent signature images are rejected (547.558552ms)
+✔ imported page geometry survives scaling and prevents placement against a distorted rendition (1034.975745ms)
+✔ an image description follows its page in a visible and extractable appendix without shifting prior pages (4012.515926ms)
+✔ approval thresholds include annualised charges and do not ignore missing or foreign values (8.071679ms)
+✔ the scheduled worker rejects missing or incorrect credentials before touching PostgreSQL (3396.48616ms)
+✔ the platform maps API, worker, embedded page and health to the same packaged runtime (130.027951ms)
+✔ a single send review includes missing values, field collisions, invalid terms and repeated addresses (39.176741ms)
+✔ review detects a tracked value that differs from one-off pricing and reassesses after changes (2.191281ms)
+✔ work queue prioritises overdue tasks, approval release, then renewals and pending drafts (1.397911ms)
+✔ conditional recipient progress follows required answers and never counts a signature as a separate text input (0.524874ms)
+✔ restoring a changed amount preserves a separate change and rejects stale comparisons (12.543357ms)
+✔ exact whitespace, Unicode, insertions and deletions reconstruct both versions (7.525228ms)
+✔ 80k repeated content stays bounded, with isolated edits at opposite ends and an explicit block for large rewrites (123.159219ms)
+✔ partial restore cannot exceed the draft size (3.565054ms)
+✔ single-script paragraphs remain visible on the frozen, signed and certificate PDFs (10257.929009ms)
+✔ guided library retains existing starting points and covers structured commercial and lifecycle drafts (29.634015ms)
+✔ independent backup pin and snapshot authenticate every encrypted chunk before restore (778.43771ms)
+✔ authenticate raw webhook bytes and reject tampering and stale or future attempts (18.831915ms)
+ℹ tests 61
+ℹ suites 0
+ℹ pass 61
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 34929.135639

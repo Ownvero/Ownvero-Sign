@@ -1,6 +1,6 @@
 # Running the checks
 
-Use a disposable loopback environment. Tests write accounts, exercise consent and deliberately change isolated fixture rows. Never point them at a live cluster, an existing workspace or a mail service. Use a clean shell, OpenSSL and the PostgreSQL 17 command-line tools. Install Google Chrome for browser checks. From a fresh checkout, run the following first.
+Use a disposable loopback environment. Tests write accounts, exercise consent and deliberately change isolated fixture rows. Never point them at a live cluster, an existing workspace or a mail service. Use a clean shell, OpenSSL and the PostgreSQL 17 command-line tools. On Linux use bubblewrap, enabled unprivileged user namespaces and util-linux. Use a supported Playwright host. From a fresh checkout, run the following first.
 
 ```sh
 npm ci
@@ -50,19 +50,26 @@ npm run test:db
 
 The first command suite includes database-backed identity, mailbox and model boundary tests. The second uses real HTTP, local PostgreSQL, a local SMTP server, synthetic migration data, a webhook transport fixture and a workload sample. Check the TAP totals for skipped fixtures. The isolated database names and current working directory matter. Do not reuse databases with different secrets or earlier pending jobs. The membership suite deliberately reaches the rate limit in its own HTTP process.
 
-## Chrome
+## Chromium, Firefox and WebKit
+
+Install the matching browser versions using `npx playwright install --with-deps chromium firefox webkit` on a disposable machine. Use the package manager with appropriate permissions for host dependencies.
 
 Start the compiled server against the browser database in this shell.
 
 ```sh
+export ENCRYPTION_KEYS="$(openssl rand -hex 32)" EVIDENCE_SEED="$(openssl rand -hex 32)"
 ALLOW_MULTIPLE_WORKSPACES=true DATABASE_URL="$TEST_BASE/pactora_browser_test" npm start
 ```
 
-In another terminal set the same APP_URL and temporary SETUP_KEY, then run `npm run test:e2e`. The tests create synthetic workspaces. Multiple workspace setup is enabled here only to isolate browser cases. The default single-owner path is exercised separately in the bootstrap suite. The browser tests also save a synthetic evidence ZIP. Never share a ZIP created with real data. They open independent browser contexts and save screenshots in output/playwright. Review the files for secrets before sharing. Stop the server after the run.
+In another terminal set the same APP_URL and temporary SETUP_KEY, then run `npm run test:e2e -- --project chromium`. Repeat for firefox and webkit, copying output/playwright privately between projects. The same filenames are reused. The tests create synthetic workspaces. Multiple workspace setup is enabled here only to isolate browser cases. The default single-owner path is exercised separately in the bootstrap suite. The browser tests also save a synthetic evidence ZIP. Never share a ZIP created with real data. They open independent browser contexts and save screenshots in output/playwright. Review the files for secrets before sharing. Stop the server after the run.
 
 A disposable RSA PKCS#12 configuration was also supplied to the browser server for the reported operator-sealed run. Use [the PDF checks](PDF.md) and [standalone verifier](API.md) on those outputs. The ordinary suite works without a key. Without one it cannot demonstrate an embedded operator signature.
 
-## Evidence from the recorded run
+## RC evidence
+
+See the [RC build report](../FINAL_BUILD_REPORT.md) and [preserved test output](evidence/rc1). Use a fresh database for each suite and check every final count. Do not post evidence packages, bearer URLs, setup codes or recovery keys.
+
+## Historical alpha.2 evidence
 
 - [Unit, PDF and adapter TAP](evidence/unit.tap)
 - [HTTP, PostgreSQL, SMTP, migration and benchmark TAP](evidence/postgres.tap)

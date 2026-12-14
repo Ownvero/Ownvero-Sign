@@ -4,7 +4,7 @@ Use an isolated installation for evaluation. Keep public ingress and real custom
 
 ## Start an isolated Compose installation
 
-Use a Docker Engine with a current Compose implementation supporting inline config content. The database image is PostgreSQL 17. The application image builds TypeScript and Vite with Node 22.23.4 and runs as the unprivileged Node user. The application role owns its dedicated database without being a PostgreSQL superuser. The database has no published host port. The application listens on host loopback port 4317 and has a separate outbound network for optional integrations.
+Use a Docker Engine with a current Compose implementation supporting inline config content. The database image builds from PostgreSQL 17 Alpine, drops the unused gosu helper and starts directly as the postgres user. Always use a fresh volume. This version uses rc-database to avoid attaching a previous Debian cluster. Keep old volumes and keys protected and restore logically into an empty target. The application image builds TypeScript and Vite with Node 22.23.4 and runs on distroless Node 24 under UID 1000. The application role owns its dedicated database without being a PostgreSQL superuser. The database has no published host port. The application listens on host loopback port 4317 and has a separate outbound network for optional integrations.
 
 From the repository root, create a new private environment file. The following command refuses to overwrite one. Imported shell variables can take precedence over this file. Use a clean shell for a separate installation.
 
@@ -39,15 +39,21 @@ The PostgreSQL image creates the role and password only when initialising an emp
 - Compose uses a named PostgreSQL data volume. Protect the host and encrypted storage, restrict Docker control privileges and use network isolation. The outbound network permits egress. An operator must restrict egress for a private deployment.
 - For a standalone long-running Node installation use `npm ci`, `npm run build`, then `npm start` from the repository root. Provide a private `DATABASE_URL`, `SECRET`, `ENCRYPTION_KEYS`, `EVIDENCE_SEED`, `APP_URL` and initial `SETUP_KEY`. The standalone listener defaults to loopback. Apply the same origin and transport controls to externally hosted PostgreSQL. The schema initialiser requires DDL privileges on the application schema.
 
-## Before upgrading to alpha.2
+## Before an RC rehearsal
+
+Never point the candidate at an existing data directory. Review the previous environment, [key upgrade steps](KEYS.md) and every pending link first. Old V2 forms require review and publication again. Earlier active recipients cannot retroactively obtain a recovery key. Test on a separate copy with egress denied and keep the prior installation intact. Use [the V1 guide](../MIGRATION_GUIDE.md) for any predecessor implementation.
+
+### Historical queue compatibility
 
 Drain and reconcile pending deliveries on the previous build before upgrading. Stop traffic and workers, then make a verified backup and protect the corresponding keys. New jobs authenticate encrypted content, destination, job ID, type and document. **Pending jobs created by older builds lack this authentication and the new worker cancels them.** Review delivery history. If necessary, replace links, request fresh codes and reconcile mail, completed copies and webhook deliveries individually. Check overdue tasks and renewal alerts manually. A delivery already submitted cannot be recalled.
 
 Startup checks a fingerprint of the three schema scripts in the database under a transaction lock. Identical builds skip repeated table alterations. Changed schema scripts still need an exclusive maintenance window. The fingerprint does not detect manual database changes. Never edit the marker to bypass an upgrade.
 
-Owners should enrol an authenticator under **Settings → Security & access** and store the eight recovery codes separately. Each recovery code works once alongside the password. Recovery invalidates other sessions. Replace codes with a current password and authenticator. Keep access to the original authenticator until a replacement procedure is agreed. There is no automated reset for a forgotten password or loss of all factors. Suspended accounts lose workspace access. Separately review and revoke any active recipient authority.
+Owners should enrol an authenticator under **Settings → Security & access** and store the eight recovery codes separately. Each recovery code works once alongside the password. Recovery invalidates other sessions. Replace codes with a current password and authenticator. Keep access to the original authenticator until a replacement procedure is agreed. A forgotten password requires an unused recovery code plus the enrolled authenticator. There is no automatic reset for loss of both factors. Transfer requires the owner to reauthenticate and the new owner to have an enrolled authenticator. Suspended accounts lose workspace access. Separately review and revoke any active recipient authority.
 
 ## Backup
+
+Use [authenticated encryption and a pinned backup signing key](BACKUP.md). The staging instructions below produce plaintext and require separate protection. A local checksum alone is insufficient.
 
 Use the [authenticated encrypted backup and restore commands](BACKUP.md) for retained snapshots. They call the lower-level PostgreSQL scripts below. Running the shell scripts alone creates a plaintext staging copy with local checksums only.
 
@@ -97,6 +103,8 @@ scripts/backup.sh --manifest
 5. For upgrades, retain the previous release and verified backup, test the new image on an isolated copy, and run recovery checks before changing traffic. If recovery is required, switch the previous release to the verified clean restore with the corresponding key set. Retain the failed copy for reconciliation. Avoid dropping volumes or overwriting data. Separate approval is required for a production cutover.
 
 ## Local verification on 12 December 2026
+
+The following are historical results. See [the RC report](../FINAL_BUILD_REPORT.md) for the tested container and recovery checks.
 
 PostgreSQL 17.3 restored an isolated test database into a previously empty target. All 15 public table counts and digests matched. The snapshot included five documents, three decisions, sixteen audit events, and one completed PDF with certificate and proof. PostgreSQL independently recomputed the stored source and final PDF fingerprints without a mismatch. The compiled application verified its proofs and all sixteen events against the restored copy in a read-only transaction. A changed manifest, existing backup path, mismatched confirmation and second restore to a populated database all failed safely.
 

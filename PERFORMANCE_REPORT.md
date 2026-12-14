@@ -42,3 +42,18 @@ node --import tsx scripts/scale.ts 1000000
 ```
 
 The command emits JSON lines for the environment and each level. For a smaller run, replace 1000000 with 10000 or 100000. To repeat only the final sample against the same isolated fixture and matching application schema, append `--resample`. The script checks the synthetic owner and workspace, uses a temporary read key and leaves the data for inspection. Keep the fixture separate from the application and never expose it to users.
+
+## Integrated workload on 14 December
+
+Application [b312ac1](https://github.com/kierantrestain/PACTORA/commit/b312ac1a1ddf5cfc61f2624baf0fb98f4d07051e) ran on a shared Linux AMD64 host with Node 24.22.3 and PostgreSQL 17.12. Browser and build work competed for the same resources. The catalogue query code was retained. The status filter now also accepts Scheduled, and the command palette uses the paged endpoint. The earlier million-row benchmark did not exercise the final UI.
+
+| Operation in the [HTTP fixture](tests/bench.integration.ts) | Elapsed milliseconds |
+|---|---|
+| Render ten pages, three requests | 1,594 / 2,587 / 2,091 |
+| Search 100 drafts, ten requests | 67 / 20 / 45 / 41 / 9 / 11 / 21 / 11 / 36 / 38 |
+| Create a batch of ten | 8,639 |
+| Eight concurrent participant signatures including finalisation | 3,222 |
+
+The [worker probe](docs/evidence/rc1/worker.mjs) created twenty due obligations in the disposable benchmark workspace. A single worker tick swept tasks, attempted delivery to a loopback SMTP server and cleared the twenty payloads after successful acceptance in [3,571 ms](docs/evidence/rc1/worker.json), or 5.6 messages per second for that burst. This sample used the first integrated fixture and the same worker code. Run the probe once with `node docs/evidence/rc1/worker.mjs` after the database suite using the same isolated environment. Tick cadence, provider throttling, attachment costs and retries can substantially reduce sustained throughput. SMTP acceptance provides no delivery confirmation.
+
+The initial client JavaScript file measured 777.21 kB, 247.57 kB compressed by the bundler. The PDF viewer chunk was 450.84 kB and the separate PDF worker was about 1.27 MB. Further splitting and real-device interaction measurements remain open.

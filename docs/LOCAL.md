@@ -37,4 +37,4 @@ Treat the entire directory as sensitive. Keep it out of shared or cloud-synced f
 
 ## Verification
 
-Run `node --import tsx --test tests/local-start.test.ts` from a development checkout with dependencies installed. The suite covers key reuse, permissions, unsafe paths, port validation and terminal-only setup prompts. Local macOS testing used Node 22.22.2 and 22.23.4 and PostgreSQL 17.3 with synthetic data. Linux and Windows were not tested. Use [Docker Compose](OPERATIONS.md) for platforms without the required local tools.
+Run `node --import tsx --test tests/local-start.test.ts` from a development checkout with dependencies installed. The suite covers key reuse, permissions, unsafe paths, port validation and terminal-only setup prompts. Local macOS testing used Node 22.22.2 and 22.23.4 and PostgreSQL 17.3 with synthetic data. That run used the older build. The RC launcher was exercised on Linux AMD64. Windows and current macOS builds still need target testing. Linux import and image workers require [bubblewrap and util-linux](UPLOADS.md). Use [Docker Compose](OPERATIONS.md) for platforms without the required local tools.

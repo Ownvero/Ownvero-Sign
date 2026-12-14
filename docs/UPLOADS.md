@@ -12,7 +12,7 @@ Uploads and draft edits are separate transactions. If a later file fails, editin
 
 ## Deployment
 
-**Docker Compose** starts an isolated parser container using the application image, a non-root identity, a read-only root, no Linux capabilities, no external network interfaces and no application credentials. API and parser share a dedicated Unix socket volume, mounted read-only by the API. Keep that volume private. The parser has a 1 GiB aggregate memory limit, two CPU cores and a 128-process limit. Verify those limits are effective with the deployed container runtime. The service refuses startup with configured database or installation secrets or a non-loopback network interface. Restore the parser separately from customer data and never add network access to debug an import failure.
+**Docker Compose** starts an isolated parser container using the application image, a non-root identity, a read-only root, no Linux capabilities, no external network interfaces and no application credentials. API and parser share a dedicated Unix socket volume, mounted read-only by the API. Keep that volume private. Compose requests a 1 GiB aggregate memory limit, two CPU cores and a 128-process limit. These require delegated cgroup controllers. The rootless rehearsal did not enforce these three aggregate limits. Verify those limits are effective with the deployed container runtime. The service refuses startup with configured database or installation secrets or a non-loopback network interface. Restore the parser separately from customer data and never add network access to debug an import failure.
 
 **Native Linux** expects Debian-compatible glibc paths, x86-64 or arm64, /usr/bin/prlimit from util-linux and /usr/bin/bwrap with unprivileged user namespaces and --disable-userns support. Install the bubblewrap and util-linux distribution packages. The application creates a new user, PID, mount and network namespace for each worker. It mounts read-only runtime libraries, Node, package metadata, a single worker entry point and a format-specific dependency set. There is no host root, home, proc or workspace mount. Test the namespace probe on the target. Unsupported configurations reject parsing. Use Compose if the host forbids user namespaces. Leave host security settings in place.
 
@@ -25,8 +25,8 @@ Each worker reads bounded bytes over stdin. It receives only resource tuning var
 | Limit | Boundary |
 |---|---|
 | Queue | Two active workers and eight pending for up to five seconds per queue. Separate import and image queues share the Compose service limit. |
-| Per worker | Six Linux CPU seconds, eight seconds elapsed, 128 open descriptors, zero core and regular file output, 28 MiB pipe buffer. Sharp has a five-second processing timeout. |
-| Linux virtual address space | 768 MiB for compiled image and Word workers. 1.5 GiB for PDF and source TypeScript workers because Node requires WebAssembly virtual reservations. |
+| Per worker | Six CPU seconds on native Linux, eight seconds elapsed everywhere, 128 open descriptors and zero core and regular file output on Linux, 28 MiB pipe buffer. Sharp has a five-second processing timeout. |
+| Linux virtual address space | 768 MiB for native compiled image and Word workers. 1.5 GiB for the Compose parser, PDF and source TypeScript workers because Node requires WebAssembly virtual reservations. |
 | V8 old space | 128 MiB for PDF, 64 MiB otherwise. Native allocations are outside this heap. |
 | Archive | Up to 30 unique originals and 64 MB per document. PDF input at most 16 MB, DOCX at most 10 MB, constrained by the API JSON body limit. |
 | PDF | Up to 45 pages, viewport dimensions 150 to 2,400 points per side. Up to 1,550 pixels per side, 18 million characters of page images and text. |

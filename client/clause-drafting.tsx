@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { VStack } from "@astryxdesign/core/Stack";
+import type { Playbook } from "../server/intelligence";
 import { api, Primary, useAction } from "./ui";
 
 type Provider = { url: string; name: string };
@@ -14,25 +15,86 @@ export function ClauseDrafting({
   append: (text: string) => void;
   remaining: number;
 }) {
-  const [provider, configure] = useState<Provider | null>(null);
-  const [brief, describe] = useState("");
-  const [suggestion, show] = useState("");
-  const [checked, approve] = useState(false);
-  const { run, busy, error } = useAction();
+  const [settings, configure] = useState<{
+    provider: Provider | null;
+    playbook: Playbook;
+  }>();
+  const [failed, fail] = useState(false);
   useEffect(() => {
     let active = true;
-    void api<Provider | null>("intelligence/drafting")
+    void api<NonNullable<typeof settings>>("intelligence/drafting")
       .then((value) => {
         if (active) configure(value);
       })
       .catch(() => {
-        /* Optional integration. Manual writing remains available. */
+        if (active) fail(true);
       });
     return () => {
       active = false;
     };
   }, []);
-  if (!provider) return null;
+  if (failed)
+    return (
+      <small role="alert">
+        Could not load the workspace playbook. Reopen the draft to try again.
+      </small>
+    );
+  if (!settings) return null;
+  const { provider, playbook } = settings;
+  const approved = playbook.rules.filter((r) => r.kind === "require");
+  return (
+    <>
+      {!!approved.length && (
+        <details>
+          <summary>Approved wording · Playbook v{playbook.version}</summary>
+          <ol className="events">
+            {approved.map((r) => (
+              <li key={r.label} style={{ overflowWrap: "anywhere" }}>
+                <b>{r.label}</b>
+                {[r.wording, r.alternative].filter(Boolean).map((text, n) => (
+                  <VStack key={text} gap={1}>
+                    <p>{text}</p>
+                    {text.length > remaining ? (
+                      <small>Too long to append to this draft.</small>
+                    ) : (
+                      <button
+                        className="text"
+                        type="button"
+                        onClick={() => append(text)}
+                      >
+                        {n ? "Append alternative" : "Append approved line"}
+                      </button>
+                    )}
+                  </VStack>
+                ))}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {provider && (
+        <Suggestion
+          id={id}
+          save={save}
+          append={append}
+          remaining={remaining}
+          provider={provider}
+        />
+      )}
+    </>
+  );
+}
+function Suggestion({
+  id,
+  save,
+  append,
+  remaining,
+  provider,
+}: Parameters<typeof ClauseDrafting>[0] & { provider: Provider }) {
+  const [brief, describe] = useState("");
+  const [suggestion, show] = useState("");
+  const [checked, approve] = useState(false);
+  const { run, busy, error } = useAction();
   return (
     <details>
       <summary>Draft a clause with {provider.name}</summary>

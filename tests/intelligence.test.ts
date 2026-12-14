@@ -187,6 +187,7 @@ test(
     await pool.query("delete from docs where id=$1", [outsider]);
     const body = {
       mode: "model",
+      selection: { first: 1, last: 7 },
       action: "summary",
       query: "",
       consent: true,
@@ -216,6 +217,7 @@ test(
         .status,
       409,
     );
+    assert.equal((await post({ ...body, selection: undefined })).status, 400);
     assert.equal((await post({ ...body, consent: false })).status, 400);
     assert.equal((await post({ ...body, fingerprint: "stale" })).status, 409);
     const edits = await Promise.all([

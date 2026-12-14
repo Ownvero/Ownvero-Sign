@@ -74,6 +74,9 @@ test("question a prepared document, compare wording and publish a review rule", 
     .click();
   await page.getByLabel("Rule name").fill("Notice period");
   await page.getByLabel("Approved line").fill(clause);
+  await page
+    .getByLabel("Approved alternative (optional)")
+    .fill("The cancellation notice period is 30 days.");
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Publish rule" }).click();
   await expect(page.getByText("Notice period · Exact match")).toBeVisible();
@@ -83,4 +86,18 @@ test("question a prepared document, compare wording and publish a review rule", 
   );
   await page.getByLabel("Document to review").selectOption(previous);
   await expect(page.getByText("Notice period · Check wording")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Open document", exact: true })
+    .click();
+  await page.getByText("Approved wording · Playbook v1").click();
+  await page.getByRole("button", { name: "Append alternative" }).click();
+  await expect
+    .poll(
+      async () => {
+        const response = await page.request.get("/api/documents/" + previous);
+        return (await response.json()).draft.body;
+      },
+      { timeout: 20000 },
+    )
+    .toContain("The cancellation notice period is 30 days.");
 });

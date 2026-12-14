@@ -172,7 +172,13 @@ export function Intelligence({
                 e.preventDefault();
                 const query = new FormData(e.currentTarget).get("text");
                 void run(async () =>
-                  search(await api<Source[]>(path, { mode: "search", query })),
+                  search(
+                    await api<Source[]>(path, {
+                      mode: "search",
+                      query,
+                      fingerprint: review.fingerprint,
+                    }),
+                  ),
                 );
               }}
             >
@@ -200,7 +206,11 @@ export function Intelligence({
                     compare({
                       ...(await api<{ added: Source[]; removed: Source[] }>(
                         path,
-                        { mode: "compare", revision },
+                        {
+                          mode: "compare",
+                          revision,
+                          fingerprint: review.fingerprint,
+                        },
                       )),
                       revision,
                     }),

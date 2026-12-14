@@ -40,12 +40,14 @@ const wording = z
   .regex(/^[^\r\n\0]*$/);
 const rule = z
   .strictObject({
-    label: z.string().trim().min(1).max(80),
+    label: wording.min(1).max(80),
     kind: z.enum(["require", "flag"]),
     wording: wording.min(1),
     alternative: wording,
   })
-  .refine((r) => r.kind !== "flag" || !r.alternative);
+  .refine(
+    (r) => (r.kind !== "flag" || !r.alternative) && r.wording !== r.alternative,
+  );
 const playbookSchema = z.strictObject({
   version: z.int().min(0),
   rules: z
@@ -109,9 +111,14 @@ const request = z.discriminatedUnion("mode", [
   }),
   z.strictObject({
     mode: z.literal("search"),
+    fingerprint: z.string().optional(),
     query: z.string().trim().min(1).max(200),
   }),
-  z.strictObject({ mode: z.literal("compare"), revision: z.int().positive() }),
+  z.strictObject({
+    mode: z.literal("compare"),
+    revision: z.int().positive(),
+    fingerprint: z.string().optional(),
+  }),
   z.strictObject({
     mode: z.literal("semantic"),
     selection,
@@ -121,7 +128,7 @@ const request = z.discriminatedUnion("mode", [
   }),
   z.strictObject({
     mode: z.literal("model"),
-    selection: selection.optional(),
+    selection,
     action: z.enum(["summary", "risks", "explain", "drafting", "related"]),
     query: z.string().max(300),
     consent: z.literal(true),
@@ -131,9 +138,12 @@ const request = z.discriminatedUnion("mode", [
 export function intelligence(app: Express) {
   app.get(
     "/api/intelligence/drafting",
-    member("edit", async () => {
+    member("edit", async (db, user) => {
       const settings = modelConfig();
-      return settings ? { url: settings.url, name: settings.model } : null;
+      return {
+        provider: settings ? { url: settings.url, name: settings.model } : null,
+        playbook: await latest(db, user.org),
+      };
     }),
   );
   app.post(
@@ -216,7 +226,7 @@ export function intelligence(app: Express) {
         ]),
       );
       if (input.mode === "model" || input.mode === "semantic") check(editable);
-      if ("fingerprint" in input)
+      if ("fingerprint" in input && input.fingerprint !== undefined)
         check(
           input.fingerprint === fingerprint,
           "The document changed. Reopen the review.",
@@ -245,7 +255,7 @@ export function intelligence(app: Express) {
           );
           const version = await one<{ draft: Draft }>(
             db,
-            "select draft from versions where doc=$1 and revision=$2",
+            "select draft - 'images' as draft from versions where doc=$1 and revision=$2",
             [id, input.revision],
           );
           check(version, "Revision unavailable", 404);

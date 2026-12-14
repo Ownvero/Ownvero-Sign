@@ -1,6 +1,6 @@
 # Agreement workflow research
 
-12 December 2026 • PACTORA V2 • Independent implementation
+12 December 2026 • Updated 14 December 2026 • PACTORA V2
 
 ## Evidence and scope
 
@@ -27,6 +27,21 @@ Each link pins a source file. Dates are default branch tip commit dates in UTC. 
 | [MatthiasValvekens/pyHanko](https://github.com/MatthiasValvekens/pyHanko/blob/ea89c625322a49b8f6a16f5f57f036bf636447c4/pkgs/pyhanko/src/pyhanko/sign/signers/pdf_signer.py#L367-L404) [DSS](https://github.com/MatthiasValvekens/pyHanko/blob/ea89c625322a49b8f6a16f5f57f036bf636447c4/pkgs/pyhanko/src/pyhanko/sign/validation/dss.py#L49-L78) | master, 2026-12-08, open, `ea89c62532` | [MIT](https://github.com/MatthiasValvekens/pyHanko/blob/ea89c625322a49b8f6a16f5f57f036bf636447c4/LICENSE) | PAdES settings cover embedded validation data and timestamp chains. The document security store tracks certificates, OCSP and CRLs. | Require evidence of trusted time, certificate path, revocation and preservation policies before offering long-term validation. |
 
 **Unavailable source.** The requested [py-pdf/pyHanko](https://github.com/py-pdf/pyHanko) returned GitHub HTTP 404. [PyPI metadata](https://pypi.org/project/pyHanko/) identifies MatthiasValvekens/pyHanko as the source, reviewed above. The archived ProseMirror mirror establishes the demo architecture only. Activity on its replacement host was outside this snapshot.
+
+## Competitive workflow matrix · 14 December 2026
+
+We reread the six vendors’ public guides and compared them with [PACTORA at b06cea0](https://github.com/kierantrestain/PACTORA/tree/b06cea00892eb857ef5c19781894b29385be38d6). The comparison covers one workflow per product. Vendor descriptions do not establish plan availability, user satisfaction or performance. We had no vendor test tenants. The PACTORA links identify implementation and regression cases. See the [build report](../FINAL_BUILD_REPORT.md) for executed checks.
+
+| Product and documented workflow | PACTORA implementation | What remains to verify or build |
+|---|---|---|
+| [Docusign](https://developers.docusign.com/docs/esign-rest-api/esign101/concepts/tabs) places recipient fields by coordinates, anchor text or PDF form conversion and supports a custom navigation order. | [Signing view](../client/sign.tsx) shows assigned fields and takes the recipient to outstanding input. [Browser journey](../tests/journey.spec.ts) covers placement and mobile navigation. | Check rotation and focus order on physical devices. Automatic anchor placement and PDF form conversion remain gaps. |
+| [PandaDoc](https://developers.pandadoc.com/docs/working-with-pricing-tables) supports optional rows, initial selections and editable quantities. | The sender chooses included items in the [studio](../client/studio.tsx). [Calculation tests](../tests/money.test.ts) cover currencies and recurring values. [Review checks](../tests/review-gates.integration.ts) bind distribution to the preview. | Recipient choices still need a change proposal, fresh price calculation and sender approval before freezing a revised document. |
+| [Acrobat Sign](https://helpx.adobe.com/sign/web/developers/rest-apis/signer-identity-in-workflows.html) distinguishes host authentication from challenges recorded in the signing flow. | [Transaction policies](../server/assurance.ts) cover manual handoff, access codes, private email and enrolled members with an authenticator. [Policy tests](../tests/assurance.integration.ts) check disabled paths. | Validate identity provider and host logs independently. A link or email challenge alone cannot establish real-world identity. |
+| [Dropbox Sign](https://developers.hellosign.com/api/embedded) recommends issuing each signer’s expiring embedded URL when they are ready. | [Frame restrictions](../tests/embed.test.ts) limit where the embedded route may open. [Recovery tests](../tests/receipts.integration.ts) separate file retrieval from the consumed signing credential. | The service API cannot mint a fresh embedded URL on demand. Test the real host, interrupted handoff and expiry. |
+| [Juro](https://juro.com/product-updates/june-2026) lets a date field trigger reminders at several offsets with assigned recipients. | [Renewal jobs](../server/jobs.ts) deduplicate one owner notice per end date. [Recurring obligations](../tests/obligations.integration.ts) have separate successors and escalation recipients. | Multiple reminder offsets on one renewal remain a gap. Rehearse changed dates and mail delivery with the intended provider. |
+| [Ironclad](https://support.ironcladapp.com/hc/en-us/articles/12947738534935-Ironclad-AI-Overview) describes extracting properties, suggesting edits and routing additional approvals from playbooks. | [Local review](INTELLIGENCE.md) cites passages and supports alternatives. The [synthetic holdout](../tests/analysis-holdout.test.ts) found 31 of 36 labelled facts and matched the first passage on 9 of 12 questions. | Review missed duties and differently formatted dates and amounts on authorised private examples. Keep approval authority separate from model output. |
+
+**Payment boundary.** Stripe’s [Checkout fulfilment guide](https://docs.stripe.com/payments/checkout/fulfillment) requires checking payment state and handling repeated events. Its [signature guide](https://docs.stripe.com/webhooks/signature) requires the original request body. The [adapter](../server/payments.ts) verifies signed bytes, matches amount, currency and intent, and deduplicates event IDs. [Fixture tests](../tests/payments.integration.ts) cover late refunds and duplicates. A signature, redirect or test fixture supplies no evidence of live settlement.
 
 ## Product journeys and acceptance criteria
 

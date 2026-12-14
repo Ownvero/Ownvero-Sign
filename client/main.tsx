@@ -1,3 +1,4 @@
+import { GuestDiscussion } from "./negotiation";
 import { SSOLogin } from "./oidc";
 import { StartForm } from "./distribution";
 import "@astryxdesign/core/reset.css";
@@ -326,6 +327,7 @@ function App() {
     if (
       location.pathname !== "/embed" &&
       section !== "sign" &&
+      section !== "negotiate" &&
       section !== "form"
     )
       void refresh();
@@ -348,7 +350,9 @@ function App() {
   return (
     <Theme theme={themes.stone} mode={dark ? "dark" : "light"}>
       <article className="pact" data-mode={dark ? "dark" : "light"}>
-        {section === "form" ? (
+        {section === "negotiate" ? (
+          <GuestDiscussion key={id} token={id} />
+        ) : section === "form" ? (
           <StartForm key={id} token={id} />
         ) : section === "sign" ? (
           <Signing key={id} token={id} />

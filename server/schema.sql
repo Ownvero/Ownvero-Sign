@@ -102,6 +102,7 @@ create table if not exists checkouts(
 create table if not exists payment_events(
   id text primary key, doc uuid not null references checkouts on delete cascade,
   kind text not null, received timestamptz not null default clock_timestamp()
+);
 create table if not exists originals(
   id uuid primary key,
   doc uuid not null references docs on delete cascade,
@@ -115,3 +116,10 @@ create table if not exists originals(
   created timestamptz not null default clock_timestamp(),
   unique(doc,sha)
 );
+create table if not exists negotiation_rooms(
+  id uuid primary key default gen_random_uuid(), doc uuid not null references docs on delete cascade,
+  revision int not null, creator uuid not null references members, hashed text unique not null,
+  start_pos int not null, excerpt text not null, messages jsonb not null default '[]'::jsonb,
+  expires timestamptz not null default clock_timestamp()+interval '7 days', closed timestamptz
+);
+create index if not exists open_discussions on negotiation_rooms(doc,revision) where closed is null;

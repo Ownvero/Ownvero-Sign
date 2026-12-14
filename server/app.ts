@@ -108,6 +108,7 @@ app.use(
     "/api/recover",
     "/api/settings",
     "/api/public",
+    "/api/discussion",
     "/api/oidc",
     "/api/mailboxes",
   ],

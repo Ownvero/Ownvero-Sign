@@ -127,9 +127,9 @@ test("workspace approval binds reviewer, rule, revision, routing and reviewed PD
     answers: {},
   });
   await owner("settings/member", { member: user.id, access: "suspended" });
-  await owner(path + "/send", {reviewed}, 409);
+  await owner(path + "/send", { reviewed }, 409);
   await owner("policies/" + policy + "/retire", {});
-  await owner(path + "/send", {reviewed});
+  await owner(path + "/send", { reviewed });
   assert.equal((await owner(path)).status, "In progress");
 });
 test("portfolio review rejects stale or cross-workspace changes. Changes leave signed bytes intact", async () => {
@@ -191,4 +191,75 @@ test("portfolio review rejects stale or cross-workspace changes. Changes leave s
   assert.equal(child.status, "Draft");
   assert.ok(child.draft.body.includes(sha(pdf)));
   assert.deepEqual(await a(path + "/file/final"), pdf);
+});
+test("negotiation guests see only a selected passage and cannot edit, vote or revive a superseded room", async () => {
+  const a = await register(),
+    b = await register(),
+    g = browser(),
+    { client: v } = await invite(a, "viewer");
+  const excerpt = "Support for 12 months.";
+  const draft = draftSchema.parse({
+    title: "Private",
+    body: excerpt + "\nPrivate staff note",
+    parties: [signer],
+    terms,
+  });
+  const { id } = await a("documents", { draft }),
+    path = "documents/" + id,
+    room = path + "/room";
+  const inviteLink = { action: "share", revision: 1, start: 0, excerpt };
+  await v(room, inviteLink, 403);
+  await b(room, inviteLink, 404);
+  await a(room, { ...inviteLink, start: 1 }, 409);
+  const { url } = await a(room, inviteLink),
+    token = url.split("/").at(-1);
+  const publicView = await g("discussion", { token });
+  assert.deepEqual(Object.keys(publicView).sort(), [
+    "excerpt",
+    "expires",
+    "messages",
+  ]);
+  assert.equal(publicView.excerpt, excerpt);
+  await g("discussion", { token, action: "accept" }, 400);
+  const edit = {
+    token,
+    turn: 0,
+    comment: "Please extend",
+    proposal: "Support for 18 months.",
+  };
+  await g("discussion", edit);
+  await g("discussion", edit, 409);
+  const active = (await a(room)).rooms[0];
+  await a(room, {
+    action: "reply",
+    room: active.id,
+    turn: 1,
+    comment: "Agreed.",
+  });
+  assert.equal((await g("discussion", { token })).messages.length, 2);
+  assert.equal((await a(path)).revision, 1);
+  await a(
+    room,
+    { action: "accept", turn: 1, room: active.id, revision: 1 },
+    409,
+  );
+  const result = await a(room, {
+    action: "accept",
+    turn: 2,
+    room: active.id,
+    revision: 1,
+  });
+  assert.equal(result.revision, 2);
+  assert.equal(
+    (await a(path)).draft.body,
+    "Support for 18 months.\nPrivate staff note",
+  );
+  await g("discussion", { token }, 410);
+  const replacement = { ...inviteLink, revision: 2, excerpt: edit.proposal };
+  const newLink = await a(room, replacement);
+  await a(room, { action: "close", room: newLink.id });
+  await g("discussion", { token: newLink.url.split("/").at(-1) }, 410);
+  const stale = await a(room, replacement);
+  await a(path + "/save", { draft, revision: 2 });
+  await g("discussion", { token: stale.url.split("/").at(-1) }, 410);
 });

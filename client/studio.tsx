@@ -1,4 +1,5 @@
 import { ClauseDrafting } from "./clause-drafting";
+import { Negotiation } from "./negotiation";
 import { Redline } from "./redline";
 import { revertChange } from "../shared/redline";
 import { Arrange } from "./arrange";
@@ -543,6 +544,39 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                 </label>
                 {retained && <p role="status">{retained}</p>}
                 <Originals id={doc.id} updated={importCount} />
+                <Negotiation
+                  id={doc.id}
+                  revision={revision.current}
+                  getSelection={() => {
+                    const start = input.current?.selectionStart ?? 0;
+                    return {
+                      start,
+                      excerpt: d.body.slice(
+                        start,
+                        input.current?.selectionEnd ?? 0,
+                      ),
+                    };
+                  }}
+                  save={async () => {
+                    await save();
+                    return revision.current;
+                  }}
+                  accepted={(next, body) => {
+                    if (
+                      current.current !== persisted.current ||
+                      revision.current + 1 !== next
+                    ) {
+                      throw new Error(
+                        "Proposal saved remotely. Keep a copy of your unsaved edits and reopen this draft.",
+                      );
+                    }
+                    change({ body });
+                    revision.current = next;
+                    persisted.current = current.current;
+                    state("Saved");
+                    announce("Proposal saved as version " + next);
+                  }}
+                />
                 <Arrange body={d.body} onChange={(body) => change({ body })} />
                 {importedPages.map(({ i, id }, n) => (
                   <section className="flex" key={i}>

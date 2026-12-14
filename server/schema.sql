@@ -11,6 +11,19 @@ create table if not exists decisions(doc uuid references docs on delete cascade,
 create table if not exists events(seq bigint generated always as identity primary key,doc uuid references docs on delete cascade,actor text,event text,detail text,at text,prev text,hash text);
 create index if not exists doc_events on events(doc,seq);
 create table if not exists tasks(id uuid primary key default gen_random_uuid(),doc uuid references docs on delete cascade,title text,due date,assigned text,done boolean default false,notified boolean default false);
+create table if not exists review_playbooks(
+  org uuid not null references spaces on delete cascade,
+  version int not null check (version > 0),
+  rules jsonb not null,
+  actor uuid not null references members,
+  at timestamptz not null default clock_timestamp(),
+  primary key(org, version)
+);
+create table if not exists inference_limits(
+  org uuid primary key references spaces on delete cascade,
+  day date not null,
+  used int not null check (used > 0)
+);
 create table if not exists assets(id uuid primary key default gen_random_uuid(),org uuid references spaces,kind text,name text,data text);
 create table if not exists jobs(id uuid primary key default gen_random_uuid(), doc uuid references docs on delete cascade,email text,kind text,payload text,state text default 'Queued',attempts int default 0,available timestamptz default now(),created timestamptz default now(),dedup text unique);
 create index if not exists queue on jobs(available) where state in ('Queued','Retry','Sending');

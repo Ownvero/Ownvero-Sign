@@ -1,0 +1,6 @@
+# Dedicated to new installations. Keep any earlier cluster offline and
+# restore a verified logical backup to a fresh volume for upgrade rehearsals.
+FROM postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+# Start directly as the database user. No root entrypoint or setuid helper.
+RUN unlink /usr/local/bin/gosu
+USER postgres

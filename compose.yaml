@@ -1,13 +1,17 @@
 services:
   db:
-    image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     restart: unless-stopped
     environment:
       POSTGRES_DB: pactora
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a unique database administrator password}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set a separate hex password for the application role}
     volumes:
-      - database:/var/lib/postgresql/data
+      - rc-database:/var/lib/postgresql/data
     configs:
       - source: database_role
         target: /docker-entrypoint-initdb.d/10-role.sql
@@ -108,7 +112,7 @@ networks:
   outbound:
 volumes:
   parser-socket:
-  database:
+  rc-database:
 configs:
   database_role:
     content: |

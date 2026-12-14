@@ -4,7 +4,7 @@
 }
 .pact {
   --ink: #192c29;
-  --muted: #62716e;
+  --muted: color-mix(in srgb, var(--ink) 73%, var(--base));
   --line: #dee5e1;
   --base: #fff;
   --rail: #f6f8f6;

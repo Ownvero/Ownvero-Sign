@@ -1,4 +1,7 @@
 services:
+  db:
+    image: pactora-postgres:17-rc1
+    pull_policy: never
   app:
     image: pactora:rc1
     pull_policy: never

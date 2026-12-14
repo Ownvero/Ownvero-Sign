@@ -479,7 +479,12 @@ function App() {
                       type="button"
                       className="search"
                       onClick={() => search("")}
-                      aria-label="Search documents"
+                      aria-label={
+                        /Mac|iPhone|iPad/.test(navigator.platform)
+                          ? "Search documents ⌘ K"
+                          : "Search documents Ctrl K"
+                      }
+                      aria-keyshortcuts="Control+K Meta+K"
                     >
                       <Search />
                       <span>Search documents</span>

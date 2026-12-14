@@ -49,6 +49,10 @@ Owners should enrol an authenticator under **Settings → Security & access** an
 
 ## Backup
 
+Use the [authenticated encrypted backup and restore commands](BACKUP.md) for retained snapshots. They call the lower-level PostgreSQL scripts below. Running the shell scripts alone creates a plaintext staging copy with local checksums only.
+
+### PostgreSQL staging
+
 Create a new directory outside the project on encrypted storage for each snapshot. The scripts require PostgreSQL 17 client tools, POSIX shell utilities and either sha256sum or shasum. Supply standard libpq `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` and protected credentials, such as a mode-0600 password file. Set `PGDATABASE` to a database name only. The scripts do not load .env. Use a role with full read access to all application tables.
 
 ```sh

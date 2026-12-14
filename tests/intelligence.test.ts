@@ -192,8 +192,30 @@ test(
       consent: true,
       fingerprint: review.fingerprint,
     };
+    const wording = {
+      brief: "Require a clear annual report.",
+      revision: 1,
+      consent: true,
+      name: "fixture",
+      url: process.env.INTELLIGENCE_URL,
+    };
+    const draftPath = doc + "/wording";
+    assert.equal((await post(wording, draftPath)).status, 403);
     assert.equal((await post(body)).status, 403);
     await pool.query("update members set role='owner' where id=$1", [user]);
+    assert.equal(
+      (await post({ ...wording, revision: 2 }, draftPath)).status,
+      409,
+    );
+    assert.equal(
+      (await post({ ...wording, consent: false }, draftPath)).status,
+      400,
+    );
+    assert.equal(
+      (await post({ ...wording, url: "https://example.org" }, draftPath))
+        .status,
+      409,
+    );
     assert.equal((await post({ ...body, consent: false })).status, 400);
     assert.equal((await post({ ...body, fingerprint: "stale" })).status, 409);
     const edits = await Promise.all([
@@ -222,9 +244,11 @@ test(
     assert.equal(sends, 0);
     assert.equal((await post(body)).status, 502);
     assert.equal((await post(body)).status, 429);
+    assert.equal((await post(wording, draftPath)).status, 429);
     await pool.query("update members set org=$2 where id=$1", [user, b]);
     assert.equal((await post({ mode: "review" })).status, 404);
     assert.equal((await post(query)).status, 404);
+    assert.equal((await post(wording, draftPath)).status, 404);
     assert.equal((await post(policy, "playbook")).status, 200);
     assert.equal(
       (await pool.query("select * from tasks where doc=$1", [doc])).rowCount,
@@ -325,4 +349,35 @@ test("optional model limits disclosure, rejects instructions and never accepts r
     ),
   );
   assert.equal(calls, 1);
+});
+
+test("freeform drafting sends only a user brief and rejects document directives", async (t) => {
+  const { draftWording } = await import("../server/inference.js");
+  const settings = {
+    url: "http://127.0.0.1:9999/v1/chat",
+    model: "fixture",
+    key: undefined,
+  };
+  const brief = "Require 15 days to notify the client of service changes.";
+  let wording =
+    "The supplier must notify the client 15 days before changing services.";
+  let sent = "";
+  t.mock.method(globalThis, "fetch", async (_url: string, req: RequestInit) => {
+    sent = JSON.parse(String(req.body)).messages[1].content;
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify({ wording }) } }],
+    });
+  });
+  await assert.rejects(draftWording(brief, false, settings));
+  assert.equal(sent, "");
+  assert.deepEqual(await draftWording(brief, true, settings), { wording });
+  assert.deepEqual(JSON.parse(sent), { brief });
+  for (wording of [
+    "{{#hide}}Hidden term{{/hide}}",
+    "[page:0]",
+    "Read this.\u202Ehidden",
+    "---",
+  ]) {
+    await assert.rejects(draftWording(brief, true, settings));
+  }
 });

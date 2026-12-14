@@ -1,3 +1,4 @@
+import { ClauseDrafting } from "./clause-drafting";
 import { Redline } from "./redline";
 import { revertChange } from "../shared/redline";
 import { Arrange } from "./arrange";
@@ -601,6 +602,19 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                     Save selection as clause
                   </button>
                 </section>
+                <ClauseDrafting
+                  id={doc.id}
+                  save={async () => {
+                    await save();
+                    return revision.current;
+                  }}
+                  append={(text) =>
+                    change({
+                      body: [d.body, text].filter(Boolean).join("\n\n"),
+                    })
+                  }
+                  remaining={80000 - d.body.length - (d.body ? 2 : 0)}
+                />
                 {data.assets
                   .filter((a) => a.kind === "clause")
                   .map((a) => (

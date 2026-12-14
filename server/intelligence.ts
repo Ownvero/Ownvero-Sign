@@ -21,7 +21,13 @@ export {
   ask,
   type Rule,
 } from "./analysis.js";
-import { modelConfig, modelReview, reserve, similar } from "./inference.js";
+import {
+  modelConfig,
+  modelReview,
+  reserve,
+  similar,
+  draftWording,
+} from "./inference.js";
 export { modelConfig, modelReview } from "./inference.js";
 const selection = z.strictObject({
   first: z.int().positive(),
@@ -123,6 +129,47 @@ const request = z.discriminatedUnion("mode", [
   }),
 ]);
 export function intelligence(app: Express) {
+  app.get(
+    "/api/intelligence/drafting",
+    member("edit", async () => {
+      const settings = modelConfig();
+      return settings ? { url: settings.url, name: settings.model } : null;
+    }),
+  );
+  app.post(
+    "/api/intelligence/:id/wording",
+    member("edit", async (db, user, req) => {
+      const input = z
+        .strictObject({
+          brief: z.string().trim().min(8).max(1200),
+          consent: z.literal(true),
+          url: z.string(),
+          name: z.string(),
+          revision: z.int().positive(),
+        })
+        .parse(req.body);
+      const settings = modelConfig();
+      check(
+        settings && input.url === settings.url && input.name === settings.model,
+        "The drafting provider changed. Reload and review its settings.",
+        409,
+      );
+      const doc = await one<{ status: string; revision: number }>(
+        db,
+        "select revision,status from docs where id=$1 and org=$2",
+        [z.uuid().parse(req.params.id), user.org],
+      );
+      check(doc, "Document unavailable", 404);
+      check(
+        doc.status === "Draft" && doc.revision === input.revision,
+        "The draft changed. Reopen it to continue.",
+        409,
+      );
+      return draftWording(input.brief, input.consent, settings, () =>
+        reserve(user.org),
+      );
+    }),
+  );
   app.get(
     "/api/intelligence/playbook",
     member("read", (db, user) => latest(db, user.org)),

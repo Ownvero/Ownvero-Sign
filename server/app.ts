@@ -227,7 +227,7 @@ app.get(
       sealed: d.sealed,
       versions: await rows(
         db,
-        "select revision,at from versions where doc=$1 order by revision desc",
+        "select revision,at,label from versions where doc=$1 order by revision desc",
         [id],
       ),
       events: await rows(db, auditSQL + "where d.id=$1 order by e.seq desc", [
@@ -261,6 +261,32 @@ app.get(
         [id],
       ),
     };
+  }),
+);
+app.post(
+  "/api/documents/:id/name-version",
+  member("edit", async (db, u, req) => {
+    const id = z.uuid().parse(req.params.id),
+      d = await getDoc(db, u, id);
+    const { revision, label } = z
+      .strictObject({
+        revision: z.int().positive(),
+        label: z.string().trim().min(1).max(80),
+      })
+      .parse(req.body);
+    check(
+      d.status === "Draft" && !d.erase_at,
+      "Only a live draft can be named",
+      409,
+    );
+    const version = await one(
+      db,
+      "update versions set label=$3 where doc=$1 and revision=$2 and label is null returning revision,label",
+      [id, revision, label],
+    );
+    check(version, "Version unavailable or already named", 409);
+    await log(db, id, u.email, "Named version", revision + " · " + label);
+    return version;
   }),
 );
 app.post(

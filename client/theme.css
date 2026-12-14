@@ -1422,3 +1422,36 @@
   white-space: nowrap;
   flex: 1;
 }
+
+.manuscript {
+  width: min(100%, 50rem);
+  margin-inline: auto;
+  padding: clamp(1rem, 5vw, 4rem);
+  background: var(--base);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.manuscript > h2 { margin-block: 1em; }
+.manuscript > section { display: flex; align-items: baseline; min-width: 0; }
+.manuscript > section[data-selected=true] { background: var(--tint); }
+.manuscript [data-level="1"] { font-size: 1.5em; font-weight: 700; }
+.manuscript [data-level="2"] { font-size: 1.24em; font-weight: 650; }
+.manuscript [data-level="3"] { color: var(--accent); font-weight: 650; }
+.manuscript [data-bold=true] { font-weight: 700; }
+.pact .manuscript textarea {
+  min-height: 1.65em;
+  font: inherit;
+  line-height: 1.55;
+  padding: 0.1em 0.25em;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  resize: none;
+  border-radius: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.manuscript > section > section { flex: 1; min-width: 0; }
+.manuscript .gridcell { border: thin solid var(--line); align-self: stretch; }
+.manuscript .colcell { padding-inline: 0.3em; }
+.manuscript img { max-width: 100%; }

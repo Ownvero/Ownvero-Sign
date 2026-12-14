@@ -1,4 +1,4 @@
-import { PDFDocument, type PDFPage } from "pdf-lib";
+import { rgb, PDFDocument, type PDFPage } from "pdf-lib";
 import type { Draft } from "../shared/model.js";
 import {
   accent,
@@ -18,7 +18,7 @@ import { imageLoader } from "./pdf-images.js";
 
 type Composition = Pick<
   Draft,
-  "body" | "title" | "header" | "footer" | "images" | "pageSizes"
+  "body" | "title" | "header" | "footer" | "images" | "pageSizes" | "theme"
 >;
 const margin = sheet.margin;
 const maxPages = 100;
@@ -33,6 +33,18 @@ export async function render(
   doc.setTitle(draft.title);
   doc.setCreator("PACTORA");
   const fonts = await documentFonts(doc);
+  const bright =
+    draft.theme === "Maritime"
+      ? rgb(0.09, 0.23, 0.47)
+      : draft.theme === "Graphite"
+        ? ink
+        : accent;
+  const background =
+    draft.theme === "Maritime"
+      ? rgb(0.92, 0.95, 0.99)
+      : draft.theme === "Graphite"
+        ? rgb(0.94, 0.94, 0.94)
+        : tint;
   const image = imageLoader(doc);
   let page: PDFPage | undefined;
   let top = sheet.top;
@@ -45,7 +57,7 @@ export async function render(
       throw new RangeError("Split this row into shorter entries.");
     if (!page || top + height > sheet.bottom) {
       checkPage();
-      page = textSheet(doc, fonts, draft.header, draft.footer);
+      page = textSheet(doc, fonts, draft.header, draft.footer, bright);
       top = sheet.top;
     }
     return page;
@@ -59,7 +71,16 @@ export async function render(
       const target = room(
         leading + (level < 4 || (!i && lines.length > 1) ? 20 : 0),
       );
-      paint(target, line, margin, top, size, level === 3 ? accent : ink);
+      paint(
+        target,
+        line,
+        margin,
+        top,
+        size,
+        level === 3 || (draft.theme && draft.theme !== "Classic" && level < 3)
+          ? bright
+          : ink,
+      );
       top += leading;
     }
     top += level === 0 ? 16 : 6;
@@ -81,7 +102,7 @@ export async function render(
         y: sheet.height - top - height,
         width: contentWidth,
         height,
-        color: tint,
+        color: background,
       });
     for (const [column, lines] of rows.entries()) {
       lines.forEach((line, i) => {

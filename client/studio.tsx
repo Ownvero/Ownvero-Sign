@@ -1,3 +1,4 @@
+import { Visual } from "./visual";
 import { ClauseDrafting } from "./clause-drafting";
 import { Negotiation } from "./negotiation";
 import { Redline } from "./redline";
@@ -100,6 +101,7 @@ const bound = (v: number, max: number) =>
   Math.min(max, Math.max(0, Math.round(v * 200) / 200));
 export function Studio({ data, doc, refresh }: DocumentProps) {
   const [d, set] = useState(doc.draft),
+    [visual, editVisually] = useState(false),
     [reviewing, review] = useState(false),
     [tab, choose] = useState("Write"),
     [preview, view] = useState<Blob | null>(null),
@@ -467,6 +469,24 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
           <VStack gap={4}>
             {tab === "Write" && (
               <>
+                <section className="flex">
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-pressed={visual}
+                    onClick={() => editVisually(!visual)}
+                  >
+                    {visual ? "PDF preview" : "Visual editor"}
+                  </button>
+                  <Select
+                    label="Document theme"
+                    value={d.theme ?? "Classic"}
+                    options={["Classic", "Maritime", "Graphite"]}
+                    onChange={(theme) =>
+                      change({ theme: theme as Draft["theme"] })
+                    }
+                  />
+                </section>
                 <section className="tools">
                   {(
                     [
@@ -1207,7 +1227,9 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
               +
             </button>
           </section>
-          {problem ? (
+          {visual && tab === "Write" ? (
+            <Visual draft={d} update={(body) => change({ body })} zoom={zoom} />
+          ) : problem ? (
             <p className="error">{problem}</p>
           ) : (
             <section style={{ width: zoom + "%" }}>
@@ -1276,7 +1298,11 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
               )}
               options={version.versions.map((v) => [
                 String(v.revision),
-                "v" + v.revision + " · " + new Date(v.at).toLocaleString(),
+                "v" +
+                  v.revision +
+                  " · " +
+                  (v.label ? v.label + " · " : "") +
+                  new Date(v.at).toLocaleString(),
               ])}
               onChange={(v) =>
                 void run(async () => {
@@ -1287,6 +1313,44 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                 })
               }
             />
+            {!version.versions.find((v) => v.revision === version.revision)
+              ?.label && (
+              <form
+                key={version.revision}
+                className="inline"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const label = new FormData(event.currentTarget).get("name");
+                  const selected = version.revision;
+                  void run(async () => {
+                    const named = await api<{ label: string }>(
+                      path + "/name-version",
+                      { label, revision: selected },
+                    );
+                    compare((active) =>
+                      active
+                        ? {
+                            ...active,
+                            versions: active.versions.map((v) =>
+                              v.revision === selected
+                                ? { ...v, label: named.label }
+                                : v,
+                            ),
+                          }
+                        : active,
+                    );
+                  });
+                }}
+              >
+                <Input
+                  label="Version name"
+                  name="name"
+                  maxLength={80}
+                  required
+                />
+                <Primary submit busy={busy} label="Name version" />
+              </form>
+            )}
             {error}
             <Redline
               key={version.revision}

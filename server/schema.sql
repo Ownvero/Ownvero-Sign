@@ -129,3 +129,6 @@ create unique index if not exists participant_retrieval on decisions(retrieval_h
 alter table tasks add column if not exists repeat_days integer not null default 0 check(repeat_days between 0 and 3650);
 alter table tasks add column if not exists escalate text[] not null default '{}';
 create index if not exists outstanding_obligations on tasks(due) where not done;
+
+alter table versions add column if not exists label text;
+create unique index if not exists version_names on versions(doc,lower(label)) where label is not null;

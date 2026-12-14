@@ -118,19 +118,20 @@ export const assuranceLabels: Record<Assurance, string> = {
 export const draftSchema = z
   .strictObject({
     assurance: z.enum(assurances).optional(),
+    theme: z.enum(["Classic", "Maritime", "Graphite"]).optional(),
     title: z.string().trim().min(1).max(140),
     body: z.string().max(80000).default(""),
     header: z.string().max(120).default(""),
     footer: z.string().max(120).default(""),
-  pageSizes: z
-    .record(
-      z.string().regex(/^(?:[0-9]|[1-5][0-9])$/),
-      z.strictObject({
-        width: z.number().min(150).max(2400),
-        height: z.number().min(150).max(2400),
-      }),
-    )
-    .optional(),
+    pageSizes: z
+      .record(
+        z.string().regex(/^(?:[0-9]|[1-5][0-9])$/),
+        z.strictObject({
+          width: z.number().min(150).max(2400),
+          height: z.number().min(150).max(2400),
+        }),
+      )
+      .optional(),
     images: z
       .array(
         z
@@ -388,7 +389,7 @@ export type Status =
   | "Voided"
   | "Expired";
 export type Summary = {
-  created?:string;
+  created?: string;
   archived?: string | null;
   eraseAt: string | null;
   id: string;
@@ -464,7 +465,7 @@ export type RecordView = Summary & {
   formUrl?: string;
   draft: Draft;
   events: Entry[];
-  versions: { at: string; revision: number }[];
+  versions: { at: string; revision: number; label?: string }[];
   digest: string;
   fingerprint: string;
   sealed: boolean;

@@ -163,6 +163,7 @@ export function textSheet(
   fonts: Fonts,
   header: string,
   footer: string,
+  highlight = accent,
 ) {
   const page = doc.addPage([sheet.width, sheet.height]);
   const { margin } = sheet;
@@ -171,7 +172,7 @@ export function textSheet(
     if (lines.length > 2)
       throw new RangeError("Shorten the page header to two lines.");
     lines.forEach((line, i) => {
-      paint(page, line, margin, 32 + 12 * i, 9, accent);
+      paint(page, line, margin, 32 + 12 * i, 9, highlight);
     });
     rule(page, 62);
   }
@@ -190,7 +191,7 @@ export function textSheet(
     795,
     fonts.bold,
     9,
-    accent,
+    highlight,
   );
   return page;
 }

@@ -177,6 +177,11 @@ export function distribution(app: Express) {
         "Member-only requests cannot be published publicly.",
         400,
       );
+      check(
+        !d.draft.deliverAt,
+        "Clear scheduled delivery before publishing a public form.",
+        400,
+      );
       const test = personalise(d.draft, sample);
       await checkPolicy(db, d.org, test);
       const { bytes, pages } = await render(compile(test));

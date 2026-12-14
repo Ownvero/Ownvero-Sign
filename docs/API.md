@@ -127,3 +127,11 @@ Use `GET /api/v1/documents` with a valid workspace session or a service key with
 | cursor | The last response’s nextCursor, with unchanged q and status. A null nextCursor marks the end. |
 
 Pages sort by the exact PostgreSQL update timestamp and document UUID in descending order. A signed cursor binds the workspace, search and status. An invalid cursor returns 400. Every request rechecks current access. Concurrent updates can move records across pages. Refresh from the first page to reconcile changes. Use the snapshot backup route for a consistent historical export.
+
+## Scheduled delivery
+
+Select private email delivery or member authentication and enter a local date and time in **Recipients**. Review the local and UTC times before locking. API drafts take an optional UTC ISO date-time in `deliverAt`, up to 365 days ahead. Leave it out for immediate delivery. Scheduling is available on individual and batch requests. Clear the schedule before publishing a reusable form.
+
+The reviewed version and routing are frozen immediately. No recipient credential exists in the **Scheduled** state. Void the request to cancel delivery, then duplicate and review a new draft if needed. The expiry window counts from the planned first delivery. If there are approvers, the first delivery goes to them. The sender still releases the approved PDF separately.
+
+Workers select up to ten due requests per pass with row locks, verify the frozen bytes, authenticated schedule, sender permissions, signing policy and mail availability, then activate recipients and enqueue the messages together. A failed authority check voids the request. An expired request is never released. Keep a worker running and monitor the delivery history. The scheduled time is the earliest opportunity for release. Mail retries or worker downtime can delay delivery. A message already submitted to a provider cannot be recalled.

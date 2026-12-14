@@ -118,6 +118,7 @@ export const assuranceLabels: Record<Assurance, string> = {
 export const draftSchema = z
   .strictObject({
     assurance: z.enum(assurances).optional(),
+    deliverAt:z.iso.datetime().optional(),
     theme: z.enum(["Classic", "Maritime", "Graphite"]).optional(),
     title: z.string().trim().min(1).max(140),
     body: z.string().max(80000).default(""),
@@ -295,6 +296,16 @@ export function blockers(
     block("Recipients", "Add a signer.");
   if (privateDelivery(d) && !smtp)
     block("Recipients", "Connect a mailbox for private delivery.");
+  if (d.deliverAt) {
+    if (!privateDelivery(d))
+      block(
+        "Recipients",
+        "Scheduled delivery needs private email or member authentication.",
+      );
+    const delay = Date.parse(d.deliverAt) - Date.now();
+    if (!Number.isFinite(delay) || delay <= 0 || delay > 365 * 86400000)
+      block("Recipients", "Set delivery in the next 365 days.");
+  }
   const seen = new Set<string>();
   for (const [i, p] of d.parties.entries()) {
     const email = p.email.trim().toLowerCase();
@@ -381,6 +392,7 @@ export function validateReady(
 }
 export type Status =
   | "Draft"
+  | "Scheduled"
   | "In review"
   | "Approved"
   | "In progress"

@@ -346,6 +346,8 @@ async function deliver() {
   return true;
 }
 export async function tick() {
+  const { releaseDue } = await import("./workflow.js");
+  await tx(releaseDue);
   await tx(sweep);
   for (let i = 0; i < 20; i++) if (!(await deliver())) break;
 }

@@ -239,6 +239,13 @@ export function Review({
               ? "Signing links go to the recipients’ mailboxes. The workspace cannot display them."
               : "The owner and document creator can retrieve personal links for private handoff."}
           </p>
+          {draft.deliverAt && (
+            <p>
+              <b>First delivery</b> ·{" "}
+              {new Date(draft.deliverAt).toLocaleString()} (
+              {new Date(draft.deliverAt).toUTCString()})
+            </p>
+          )}
           <p>
             {approval
               ? "Reviewers go first. After approval you release the document for signing. "
@@ -285,6 +292,8 @@ export function Review({
                 label={
                   policy
                     ? "Approve version"
+                  :draft.deliverAt
+                    ? "Lock and schedule"
                     : approval
                       ? "Lock and request approval"
                       : mail

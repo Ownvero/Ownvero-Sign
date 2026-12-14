@@ -119,7 +119,10 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
       );
   }, [completed, path, d.digest, run]);
   useEffect(() => {
-    if (!["In progress", "In review", "Approved"].includes(d.status)) return;
+    if (
+      !["In progress", "In review", "Approved", "Scheduled"].includes(d.status)
+    )
+      return;
     const update = () => void refresh();
     window.addEventListener("focus", update);
     return () => window.removeEventListener("focus", update);
@@ -183,6 +186,13 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                   Accept and create draft
                 </button>
               </article>
+            )}
+            {d.status === "Scheduled" && d.draft.deliverAt && (
+              <p>
+                First delivery is scheduled for{" "}
+                {new Date(d.draft.deliverAt).toLocaleString()}. No signing link
+                is active. Void this request to cancel delivery.
+              </p>
             )}
             {d.status === "Approved" && editable && (
               <Primary
@@ -357,6 +367,7 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                     start(
                       {
                         ...d.draft,
+                        deliverAt: undefined,
                         title: (completed ? "Renewal · " : "Copy · ") + d.title,
                         terms: {
                           ...d.terms,
@@ -372,7 +383,7 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                 >
                   {completed ? "Start renewal" : "Duplicate draft"}
                 </button>
-                {["In progress", "In review", "Approved"].includes(
+                {["In progress", "In review", "Approved", "Scheduled"].includes(
                   d.status,
                 ) && (
                   <button

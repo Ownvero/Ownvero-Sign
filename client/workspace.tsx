@@ -638,6 +638,7 @@ export function Workspace({
                   options={[
                     "All statuses",
                     "Draft",
+                    "Scheduled",
                     "In review",
                     "Approved",
                     "In progress",

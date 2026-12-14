@@ -74,6 +74,14 @@ const first: Party = {
   order: 1,
   otp: false,
 };
+function localTime(value?: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
 const line: Line = {
   name: "",
   price: "0",
@@ -333,6 +341,7 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
             kind === "template"
               ? JSON.stringify({
                   ...d,
+                  deliverAt: undefined,
                   parties: d.parties.map((p) => ({
                     ...p,
                     name: "",
@@ -895,6 +904,45 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                   value={d.note}
                   onChange={(e) => change({ note: e.target.value })}
                 />
+                {(d.deliverAt || (privateDelivery(d) && data.smtp)) && (
+                  <>
+                    <Input
+                      label="Schedule first delivery · local time"
+                      type="datetime-local"
+                      value={localTime(d.deliverAt)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (!value) {
+                          change({ deliverAt: undefined });
+                          return;
+                        }
+                        const date = new Date(value);
+                        if (
+                          Number.isNaN(date.getTime()) ||
+                          localTime(date.toISOString()) !== value
+                        ) {
+                          announce("Choose a valid local time.");
+                          return;
+                        }
+                        change({ deliverAt: date.toISOString() });
+                      }}
+                    />
+                    <small>
+                      Leave blank to send immediately. Scheduled requests start
+                      with the next worker run after this time. Expiry counts
+                      from the planned start.
+                    </small>
+                    {d.deliverAt && (
+                      <button
+                        className="text"
+                        type="button"
+                        onClick={() => change({ deliverAt: undefined })}
+                      >
+                        Clear schedule
+                      </button>
+                    )}
+                  </>
+                )}
                 <Input
                   label="Expires after (days)"
                   value={d.days}

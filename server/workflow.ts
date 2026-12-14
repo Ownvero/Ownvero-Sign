@@ -32,6 +32,8 @@ import {
   mac,
   one,
   pending,
+  Problem,
+  rows,
   random,
   sha,
   tx,
@@ -137,24 +139,112 @@ export async function route(db: DB, d: Doc, actor: string, body: unknown) {
     ]);
   }
   await db.query(
-    `update docs set source=$2,digest=$3,commitment=$4,expires=now()+make_interval(days=>$5),status=$6,updated=now() where id=$1`,
+    `update docs set source=$2,digest=$3,commitment=$4,expires=coalesce($7::timestamptz,now())+make_interval(days=>$5),status=$6,scheduled_for=$7,updated=now() where id=$1`,
     [
       d.id,
       bytes,
       digest,
       binding,
       d.draft.days,
-      review ? "In review" : "In progress",
+      d.draft.deliverAt ? "Scheduled" : review ? "In review" : "In progress",
+      d.draft.deliverAt ?? null,
     ],
   );
   d.digest = digest;
   await enforceApprovalPolicy(db, d, digest);
   await log(db, d.id, actor, "Signing policy", d.draft.assurance ?? "handoff");
   await log(db, d.id, actor, "Locked", binding);
+  if (d.draft.deliverAt) {
+    await log(
+      db,
+      d.id,
+      actor,
+      "Scheduled",
+      d.draft.deliverAt + " · " + scheduleTag(d.id, binding, actor),
+    );
+    return;
+  }
   if (review) {
     await log(db, d.id, actor, "Review requested", digest);
     await activate(db, d);
   } else await send(db, d, actor);
+}
+const scheduleTag = (id: string, binding: string, actor: string) =>
+  mac(JSON.stringify(["schedule/v1", id, binding, actor]));
+
+// Scheduled records hold no recipient nonces. Workers compete for the same
+// document lock as cancellation and commit activation and mail atomically.
+export async function releaseDue(db: DB) {
+  const due = await rows<Doc & { scheduled_for: Date }>(
+    db,
+    "select * from docs where status='Scheduled' and scheduled_for<=now() order by scheduled_for limit 10 for update skip locked",
+  );
+  for (const d of due) {
+    if (d.expires <= new Date()) {
+      await db.query(
+        "update docs set status='Expired',updated=now() where id=$1",
+        [d.id],
+      );
+      await log(db, d.id, "Scheduler", "Expired");
+      continue;
+    }
+    try {
+      verifyFiles(d);
+      const all = await decisions(db, d.id);
+      await verifyDecisions(db, d, all);
+      const original = await one(
+        db,
+        "select actor, detail from events where doc=$1 and event='Scheduled' order by seq desc limit 1",
+        [d.id],
+      );
+      check(
+        d.source &&
+          d.digest &&
+          d.commitment &&
+          d.draft.deliverAt &&
+          privateDelivery(d.draft) &&
+          Date.parse(d.draft.deliverAt) === d.scheduled_for.getTime() &&
+          original &&
+          original.detail ===
+            d.draft.deliverAt +
+              " · " +
+              scheduleTag(d.id, d.commitment, original.actor) &&
+          all.every((r) => !r.at && !r.nonce),
+      );
+      check(
+        await one(
+          db,
+          "select id from members where org=$1 and email=$2 and not suspended and role<>'viewer' for share",
+          [d.org, original.actor],
+        ),
+      );
+      check(await mailAvailable(db, d.org));
+      await checkPolicy(db, d.org, d.draft);
+      await enforceApprovalPolicy(db,d,d.digest);
+    } catch (error) {
+      if (!(error instanceof Problem)) throw error;
+      await db.query(
+        "update docs set status='Voided',updated=now() where id=$1",
+        [d.id],
+      );
+      await log(
+        db,
+        d.id,
+        "Scheduler",
+        "Scheduled request voided",
+        "Check integrity, sender access, policy and mailbox before reissuing.",
+      );
+      continue;
+    }
+    if (d.draft.parties.some((p) => p.role === "approver")) {
+      await db.query(
+        "update docs set status='In review',updated=now() where id=$1",
+        [d.id],
+      );
+      await log(db, d.id, "Scheduler", "Review requested", d.digest);
+      await activate(db, d);
+    } else await send(db, d, "Scheduler");
+  }
 }
 async function finalise(db: DB, d: Doc, all: Decision[], chain: string) {
   const participants = all.map((r) => {
@@ -648,7 +738,11 @@ export function workflow(app: Express) {
         await enforceApprovalPolicy(db, d, d.digest);
         await send(db, d, u.email);
       } else if (action === "void") {
-        check(live(d) || d.status === "Approved", "Cannot void", 409);
+        check(
+          live(d) || d.status === "Approved" || d.status === "Scheduled",
+          "Cannot void",
+          409,
+        );
         await db.query(
           "update docs set status='Voided',updated=now() where id=$1",
           [id],

@@ -132,3 +132,5 @@ create index if not exists outstanding_obligations on tasks(due) where not done;
 
 alter table versions add column if not exists label text;
 create unique index if not exists version_names on versions(doc,lower(label)) where label is not null;
+alter table docs add column if not exists scheduled_for timestamptz;
+create index if not exists scheduled_requests on docs(scheduled_for) where status='Scheduled';

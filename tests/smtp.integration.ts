@@ -402,5 +402,69 @@ test(
         await tick();
       },
     );
+    await t.test(
+      "scheduled delivery withholds grants, respects void and dispatches once across competing workers",
+      async () => {
+        const base = {
+          title: "Delivery time",
+          body: "Scheduled services",
+          assurance: "email",
+          parties: [
+            {
+              role: "signer",
+              email: "future@example.org",
+              name: "Rey",
+              order: 1,
+              otp: false,
+            },
+          ],
+        };
+        const reviewed = await send("preview", base);
+        async function schedule(deliverAt: string) {
+          const draft = { ...base, deliverAt };
+          const { id } = await send("documents", { draft }),
+            path = "documents/" + id;
+          await send(path + "/route", { revision: 1, reviewed });
+          const doc = await send(path);
+          assert.equal(doc.status, "Scheduled");
+          assert.deepEqual(doc.links, []);
+          assert.deepEqual(doc.deliveries, []);
+          assert.equal(
+            (await pool.query("select nonce from decisions where doc=$1", [id]))
+              .rows[0].nonce,
+            null,
+          );
+          return { id, path };
+        }
+        const later = await schedule(
+          new Date(Date.now() + 60000).toISOString(),
+        );
+        await send(later.path + "/void", {});
+        const due = new Date(Date.now() + 6500);
+        const { id, path } = await schedule(due.toISOString());
+        await send(path + "/remind", {}, 409);
+        const count = inbox.length;
+        await tick();
+        assert.equal(inbox.length, count);
+        await new Promise((r) =>
+          setTimeout(r, Math.max(0, due.getTime() - Date.now() + 100)),
+        );
+        await Promise.all([tick(), tick()]);
+        assert.equal(inbox.length, count + 1);
+        assert.equal((await send(later.path)).status, "Voided");
+        const business = await send(path);
+        assert.equal(business.status, "In progress");
+        assert.equal(business.deliveries.length, 1);
+        assert.equal(
+          business.events.filter((e: { event: string }) => e.event === "Sent")
+            .length,
+          1,
+        );
+        assert.ok(
+          (await pool.query("select nonce from decisions where doc=$1", [id]))
+            .rows[0].nonce,
+        );
+      },
+    );
   },
 );

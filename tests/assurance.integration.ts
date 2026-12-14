@@ -72,3 +72,17 @@ test("private delivery cannot fall back to sender handoff on an offline installa
     assert.equal((await owner(path)).status, "Draft");
   }
 });
+test("scheduling requires a future time, private delivery and available mail", async () => {
+  const owner = await register();
+  const draft = {
+    ...base,
+    deliverAt: new Date(Date.now() + 60000).toISOString(),
+  };
+  const path = "documents/" + (await owner("documents", { draft })).id;
+  await owner(
+    path + "/route",
+    { revision: 1, reviewed: await reviewed(owner, path) },
+    400,
+  );
+  assert.equal((await owner(path)).status, "Draft");
+});

@@ -33,6 +33,7 @@ test(
       draft = randomUUID(),
       signer = randomUUID(),
       builder = randomUUID(),
+      starter = randomUUID(),
       template = randomUUID();
     const options = {
       source,
@@ -42,7 +43,11 @@ test(
       sourceOrg,
       root,
       workspace: true,
-      selection: { contacts: [signer], builders: [builder] },
+      selection: {
+        contacts: [signer],
+        builders: [builder, starter],
+        members: [{ source: user, target: owner }],
+      },
     };
     t.after(async () => {
       for (const table of [
@@ -75,7 +80,7 @@ test(
     await b.query("insert into spaces(id,name) values($1,'Transition')", [org]);
     await b.query(
       "insert into members(id,org,name,email,role,password) values($1,$2,'Owner',$3,'owner','disabled')",
-      [owner, org, `${owner}@example.org`],
+      [owner, org, `${user}@example.org`],
     );
     await a.query(
       "insert into organizations(id,name,slug) values($1,'Source',$1),($2,'Foreign',$2)",
@@ -161,12 +166,28 @@ test(
         },
       ],
     );
+    await a.query(
+      "insert into builder_documents(id,organization_id,user_id,title,content,is_template) select $1,organization_id,user_id,'Reusable',content,true from builder_documents where id=$2",
+      [starter, builder],
+    );
+    await assert.rejects(
+      migrate({
+        ...options,
+        selection: { members: [{ source: user, target: randomUUID() }] },
+      }),
+      /mapping/,
+    );
+    await assert.rejects(
+      migrate({ ...options, selection: { contacts: [randomUUID()] } }),
+      /foreign/,
+    );
     const preview = await migrate(options);
     assert.ok(preview.workspace, "workspace snapshot missing");
     assert.equal(preview.workspace.counts.email_accounts, 1);
     assert.equal(preview.workspace.counts.recipient_download_tokens, 1);
     assert.equal(preview.workspace.counts.users, 1);
     assert.equal(preview.workspace.counts.templates, 1);
+    assert.equal(preview.workspace.selected.length, 4);
     assert.equal(preview.workspace.objects, 3);
     assert.equal(preview.workspace.active, 1);
     assert.equal(preview.workspace.cutover, "blocked");
@@ -198,16 +219,30 @@ test(
     await assert.rejects(migrate(applied), /review/i);
     await writeFile(file, bytes);
     assert.equal((await live()).length, 0);
-    assert.equal((await migrate(applied)).workspace?.digest, reviewed);
-    assert.equal((await migrate(applied)).workspace?.digest, reviewed);
+    const concurrent = await Promise.all([migrate(applied), migrate(applied)]);
+    for (const copy of concurrent)
+      assert.equal(copy.workspace?.digest, reviewed);
+    assert.equal(
+      (
+        await b.query(
+          "select count(*)::int as n from assets where org=$1 and kind='template'",
+          [org],
+        )
+      ).rows[0].n,
+      1,
+    );
     const documents = await live();
     assert.equal(documents.length, 1);
     assert.equal(documents[0].status, "Draft");
     assert.deepEqual(documents[0].draft.parties, []);
     assert.equal(documents[0].draft.body, "Dear {{client}}");
     assert.equal(
-      (await b.query("select data from assets where org=$1", [org])).rows[0]
-        .data,
+      (
+        await b.query(
+          "select data from assets where org=$1 and kind='contact'",
+          [org],
+        )
+      ).rows[0].data,
       "customer@example.org",
     );
     assert.equal(

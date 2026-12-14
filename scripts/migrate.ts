@@ -1,4 +1,9 @@
-import { fileReader, sorted, checkChain } from "./legacy-source.js";
+import {
+  fileReader,
+  sorted,
+  checkChain,
+  checkSource,
+} from "./legacy-source.js";
 import { stageWorkspace, selectionSchema } from "./legacy-workspace.js";
 import { readFile, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -165,6 +170,7 @@ export async function migrate(input: Options) {
     await v1.query("select set_config('app.current_organization_id',$1,true)", [
       sourceOrg,
     ]);
+    if (config.workspace) await checkSource(v1);
     const v2 = await targetPool.connect();
     connection = v2;
     const sourceMarker = (

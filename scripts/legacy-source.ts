@@ -97,3 +97,21 @@ export function fileReader(
   };
   return { files, read };
 }
+
+// Schema produced by the 44 SQL migrations at Ownvero/PACTORA 6a3b0028.
+// Refuse silently added columns, especially on archived composite rows.
+export async function checkSource(v1: pg.Client) {
+  const result = await v1.query(`
+   select encode(sha256(convert_to(string_agg(table_name||'.'||column_name||':'||udt_name,chr(10)
+   order by table_name collate "C",column_name collate "C"),'UTF8')),'hex') as digest
+   from information_schema.columns
+   where table_schema='public' and table_name not in ('app_settings','rate_limits','verification','signudoc_migrations')
+ `);
+  if (
+    result.rows[0].digest !==
+    "ab6a0a80c33ede8faa5af390b069d9819f1e2eb3f5bfe0ae2c0fa8d7225db05a"
+  )
+    throw new Error(
+      "Expected V1.2.0 tables. Verify schema, migrations and read permissions.",
+    );
+}

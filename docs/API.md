@@ -7,7 +7,7 @@ Create a service key as workspace owner in Settings. Store it in a secret manage
 | Method and path | Returns | Scope |
 |---|---|---|
 | GET /health | Database reachability as JSON | Public |
-| GET /api/public-key | Ed25519 public key in the publicKey property, PEM encoded | Public |
+| GET /api/public-key | Ed25519 publicKey (PEM), fingerprint (SHA-256 of SPKI DER) and previous (trusted historical fingerprints) | Public |
 | GET /api/workspace?q=term | Matching documents, recent workspace events and tasks. Up to 150 events, query up to 150 characters | read |
 | GET /api/documents/{id} | Draft, status, fingerprints, versions, events and delivery history. Use ?revision=N to substitute historical draft content | read |
 | GET /api/documents/{id}/file/final | Completed PDF | read |
@@ -48,7 +48,7 @@ As an authorised member download Original, Signed PDF, Certificate and Evidence.
 node dist/scripts/verify.js trusted-key.pem proof.json source.pdf final.pdf certificate.pdf
 ```
 
-The checker rejects a different key, invalid signature, changed file, broken event sequence or completion pointing at another hash. It checks the events through completion. Subsequent tasks, terms and renewal events are outside this proof. Independently verify any embedded PDF signatures as described in [PDF.md](PDF.md).
+An [independently authenticated fingerprint](KEYS.md) in `sha256:HEX` format can replace the trusted-key.pem argument. The checker rejects a different key, invalid signature, changed file, broken event sequence or completion pointing at another hash. It checks the events through completion. Subsequent tasks, terms and renewal events are outside this proof. Independently verify any embedded PDF signatures as described in [PDF.md](PDF.md).
 
 ## Outbound webhooks
 

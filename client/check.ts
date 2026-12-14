@@ -20,12 +20,17 @@ export async function verifyExport(
   proof: Proof,
   trusted: string,
   files: Files,
+  previous: string[] = [],
 ) {
-  if (proof.publicKey.trim() !== trusted.trim())
+  const pem = proof.publicKey.replace(
+    /-----(?:BEGIN|END) PUBLIC KEY-----|\s/g,
+    "",
+  );
+  const pin = await sha256(bytes(pem).buffer);
+  if (proof.publicKey.trim() !== trusted.trim() && !previous.includes(pin))
     throw Error(
       "The installation key has changed. Check the public key with your administrator.",
     );
-  const pem = trusted.replace(/-----(?:BEGIN|END) PUBLIC KEY-----|\s/g, "");
   const key = await crypto.subtle.importKey(
     "spki",
     bytes(pem),
@@ -70,7 +75,7 @@ export async function verifyExport(
   const end = body.events.at(-1);
   if (end?.event !== "Completed" || end.detail !== body.final)
     throw Error("The final completion record is missing.");
-  return body;
+  return { ...body, pin };
 }
 export async function pack(proof: Proof, files: Files) {
   const { zipSync, strToU8 } = await import("fflate");

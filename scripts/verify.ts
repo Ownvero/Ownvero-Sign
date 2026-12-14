@@ -1,6 +1,6 @@
 // Standalone evidence checker. Its compiled file depends only on Node.js.
 import { strict as assert } from "node:assert";
-import { createHash, verify } from "node:crypto";
+import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 interface Proof {
@@ -16,14 +16,26 @@ export function verifyPackage(
   files: Record<"source" | "final" | "certificate", Buffer>,
 ) {
   assert(
-    proof.publicKey.trim() === expectedKey.trim(),
+    proof.publicKey.startsWith("-----BEGIN PUBLIC KEY-----") &&
+      proof.publicKey.length <= 128,
+    "Invalid public key",
+  );
+  const key = createPublicKey(proof.publicKey);
+  assert.equal(key.asymmetricKeyType, "ed25519");
+  assert.equal(
+    key.export({ type: "spki", format: "pem" }).toString(),
+    proof.publicKey,
+  );
+  const pin = "sha256:" + hash(key.export({ type: "spki", format: "der" }));
+  assert(
+    expectedKey === pin || proof.publicKey.trim() === expectedKey.trim(),
     "Unrecognised installation key",
   );
   assert(
     verify(
       null,
       Buffer.from(proof.payload),
-      expectedKey,
+      key,
       Buffer.from(proof.signature, "base64"),
     ),
     "Invalid evidence signature",
@@ -42,6 +54,7 @@ export function verifyPackage(
   assert.equal(record.events.at(-1)?.event, "Completed");
   assert.equal(record.events.at(-1)?.detail, record.final);
   return {
+    pin,
     id: record.id,
     sha256: record.final,
     events: record.events.length,
@@ -55,12 +68,12 @@ if (
   const [key, proof, source, final, cert] = process.argv.slice(2);
   assert(
     cert,
-    "Usage: node dist/scripts/verify.js trusted-key.pem proof.json source.pdf final.pdf certificate.pdf",
+    "Usage: node dist/scripts/verify.js trusted-key.pem|sha256:HEX proof.json source.pdf final.pdf certificate.pdf",
   );
   console.log(
     verifyPackage(
       JSON.parse(readFileSync(proof, "utf8")),
-      readFileSync(key, "utf8"),
+      key.startsWith("sha256:") ? key : readFileSync(key, "utf8"),
       {
         source: readFileSync(source),
         final: readFileSync(final),

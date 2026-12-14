@@ -1,3 +1,4 @@
+import { applicationKeys, fingerprint } from "./keys.js";
 import pg from "pg";
 import { readFile } from "node:fs/promises";
 import {
@@ -31,6 +32,13 @@ export async function init() {
   )
     throw new Error(
       "Set DATABASE_URL, SECRET (32 hex-encoded bytes) and APP_URL (origin, HTTPS outside loopback)",
+    );
+  if (
+    !applicationKeys().evidence &&
+    !["localhost", "127.0.0.1"].includes(new URL(origin).hostname)
+  )
+    throw Error(
+      "Set independent ENCRYPTION_KEYS and EVIDENCE_SEED before starting outside loopback",
     );
   const schema = await Promise.all(
     ["schema", "mailboxes", "oidc"].map((name) =>
@@ -82,19 +90,35 @@ export const mac = (s: string) =>
   createHmac("sha256", key()).update(s).digest("base64url");
 export const equal = (a: string, b: string) =>
   timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
+function header(key: Buffer) {
+  return "gcm2." + fingerprint(key) + ".";
+}
 export function encrypt(text: string) {
+  const { encryption, authority } = applicationKeys();
+  const prefix = encryption.length ? header(encryption[0]) : "";
   const iv = randomBytes(12),
-    c = createCipheriv("aes-256-gcm", key(), iv);
-  return Buffer.concat([
-    iv,
-    c.update(text),
-    c.final(),
-    c.getAuthTag(),
-  ]).toString("base64");
+    c = createCipheriv("aes-256-gcm", encryption[0] ?? authority, iv);
+  c.setAAD(Buffer.from(prefix));
+  return (
+    prefix +
+    Buffer.concat([iv, c.update(text), c.final(), c.getAuthTag()]).toString(
+      "base64",
+    )
+  );
 }
 export function decrypt(data: string) {
-  const b = Buffer.from(data, "base64"),
-    c = createDecipheriv("aes-256-gcm", key(), b.subarray(0, 12));
+  const { encryption, authority } = applicationKeys();
+  const prefix = data.slice(0, data.lastIndexOf(".") + 1);
+  const readKey = prefix
+    ? encryption.find((k) => header(k) === prefix)
+    : authority;
+  if (!readKey) throw Error("Unknown encryption key");
+  const encoded = data.slice(prefix.length);
+  const b = Buffer.from(encoded, "base64");
+  if (b.length < 28 || b.toString("base64") !== encoded)
+    throw Error("Invalid ciphertext");
+  const c = createDecipheriv("aes-256-gcm", readKey, b.subarray(0, 12));
+  c.setAAD(Buffer.from(prefix));
   c.setAuthTag(b.subarray(-16));
   return Buffer.concat([c.update(b.subarray(12, -16)), c.final()]).toString();
 }

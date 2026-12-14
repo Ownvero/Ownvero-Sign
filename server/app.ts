@@ -1,6 +1,6 @@
 import { intelligence } from "./intelligence.js";
 import { lifecycle } from "./lifecycle.js";
-import { verificationKey } from "./evidence.js";
+import { verificationMaterial } from "./evidence.js";
 import { resolve } from "node:path";
 import { oidc } from "./oidc.js";
 import { create, version } from "./drafts.js";
@@ -62,7 +62,7 @@ if (embed) {
   });
 }
 app.get("/api/public-key", (_req, res) =>
-  res.json({ publicKey: verificationKey() }),
+  res.set("cache-control", "no-store").json(verificationMaterial()),
 );
 app.get("/health", async (_req, res) => {
   await pool.query("select 1 from spaces limit 1");

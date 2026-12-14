@@ -21,7 +21,10 @@ export function Verify({ id }: { id: string }) {
       modal(true);
       set(undefined);
       match("");
-      const { publicKey } = await api<{ publicKey: string }>("public-key");
+      const { publicKey, previous } = await api<{
+        publicKey: string;
+        previous: string[];
+      }>("public-key");
       const proof = await api<Proof>(path + "proof");
       const get = async (kind: string) =>
         (await request(path + kind)).arrayBuffer();
@@ -31,7 +34,7 @@ export function Verify({ id }: { id: string }) {
         get("certificate"),
       ]);
       const files = { source, final, certificate };
-      const result = await verifyExport(id, proof, publicKey, files);
+      const result = await verifyExport(id, proof, publicKey, files, previous);
       set({ proof, files, result });
     });
   return (
@@ -71,13 +74,23 @@ export function Verify({ id }: { id: string }) {
                   <section>
                     <h2>All three files match</h2>
                     <p>
-                      Verified in this browser against the current installation
-                      key. The signed history contains{" "}
+                      This browser checked the signature against a key trusted
+                      by this installation. The signed history contains{" "}
                       {data.result.events.length} events through completion.
                     </p>
                   </section>
                 </section>
                 <section>
+                  <details className="hash-detail">
+                    <summary>
+                      <CheckCircle2 /> Evidence key fingerprint
+                    </summary>
+                    <code>sha256:{data.result.pin}</code>
+                    <small>
+                      Check this fingerprint against your administrator’s
+                      independent record.
+                    </small>
+                  </details>
                   {(["source", "final", "certificate"] as const).map(
                     (name, i) => (
                       <details key={name} className="hash-detail">

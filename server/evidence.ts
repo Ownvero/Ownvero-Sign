@@ -1,4 +1,5 @@
-import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
+import { signingKey, trustedKey } from "./keys.js";
+import { sign, verify } from "node:crypto";
 import { auditSQL, check, mac, rows, sha, type DB, type Doc } from "./db.js";
 import type { Draft } from "../shared/model.js";
 const stable = (s: unknown) =>
@@ -13,20 +14,6 @@ const stable = (s: unknown) =>
   );
 export const commitment = (id: string, digest: string, draft: Draft) =>
   mac(stable([id, digest, draft]));
-function keys() {
-  const key = createPrivateKey({
-    format: "der",
-    type: "pkcs8",
-    key: Buffer.concat([
-      Buffer.from("302e020100300506032b657004220420", "hex"),
-      Buffer.from(mac("pactora-evidence-v1"), "base64url"),
-    ]),
-  });
-  const publicKey = createPublicKey(key)
-    .export({ format: "pem", type: "spki" })
-    .toString();
-  return { key, publicKey };
-}
 export async function audit(db: DB, id: string) {
   const events = await rows(db, auditSQL + "where d.id=$1 order by e.seq", [
     id,
@@ -50,7 +37,7 @@ export async function proof(
   final: Buffer,
   certificate: Buffer,
 ) {
-  const { key, publicKey } = keys();
+  const { key, publicKey } = signingKey();
   const payload = JSON.stringify({
     id: d.id,
     source: sha(d.source),
@@ -79,7 +66,7 @@ export function verifyFiles(d: Doc) {
   if (d.proof) {
     const { payload, signature, publicKey } = d.proof;
     check(
-      keys().publicKey === publicKey &&
+      trustedKey(publicKey) &&
         verify(
           null,
           Buffer.from(payload),
@@ -92,6 +79,7 @@ export function verifyFiles(d: Doc) {
     const record = JSON.parse(payload);
     check(
       record.id === d.id &&
+        record.source === d.digest &&
         record.commitment === d.commitment &&
         record.final === d.fingerprint &&
         record.certificate === sha(d.certificate),
@@ -155,4 +143,9 @@ export async function verifyDecisions(
   }
 }
 
-export const verificationKey = () => keys().publicKey;
+export const verificationKey = () => signingKey().publicKey;
+
+export function verificationMaterial() {
+  const { publicKey, pin, previous } = signingKey();
+  return { publicKey, fingerprint: pin, previous };
+}

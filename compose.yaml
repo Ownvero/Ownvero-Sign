@@ -35,6 +35,9 @@ services:
     environment:
       DATABASE_URL: postgresql://pactora:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@db:5432/pactora
       SECRET: ${SECRET:?Set a stable 32-byte hex secret}
+      ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:?Set a dedicated encryption key. See docs/KEYS.md before upgrading}
+      EVIDENCE_SEED: ${EVIDENCE_SEED:?Set a separate Ed25519 seed}
+      EVIDENCE_PREVIOUS: ${EVIDENCE_PREVIOUS:-}
       APP_URL: ${APP_URL:-http://127.0.0.1:4317}
       ALLOW_MULTIPLE_WORKSPACES: ${ALLOW_MULTIPLE_WORKSPACES:-false}
       SETUP_KEY: ${SETUP_KEY:-}

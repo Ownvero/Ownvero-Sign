@@ -13,7 +13,7 @@ From the repository root, create a new private environment file. The following c
   set -euC
   umask 077
   {
-    for name in POSTGRES_PASSWORD APP_DB_PASSWORD SECRET SETUP_KEY
+    for name in POSTGRES_PASSWORD APP_DB_PASSWORD SECRET ENCRYPTION_KEYS EVIDENCE_SEED SETUP_KEY
     do
       value=$(openssl rand -hex 32)
       printf '%s=%s\n' "$name" "$value"
@@ -28,7 +28,7 @@ curl --fail http://127.0.0.1:4317/health
 
 Open [the local application](http://127.0.0.1:4317) and create the first workspace using the setup key. Use the exact configured origin. Clear `SETUP_KEY` once provisioned and recreate the app with `docker compose up -d --force-recreate app`. Setup closes after the first workspace, even if the key remains configured. Only setting `ALLOW_MULTIPLE_WORKSPACES=true` explicitly permits further provisioning with the same key. Keep this disabled outside deliberate provisioning. Invitations remain separate.
 
-The PostgreSQL image creates the role and password only when initialising an empty data volume. Editing the file later will not rotate database credentials. Coordinate password changes with the database administrator. Keep `SECRET` stable. It protects stored secrets, signing links, routing commitments and the evidence signing key. Losing it can prevent validation and decryption. Retain it separately in a protected recovery vault. Pin public verification material outside this installation. Never publish the resolved Compose configuration, logs containing recipient links or unredacted backups.
+The PostgreSQL image creates the role and password only when initialising an empty data volume. Editing the file later will not rotate database credentials. Coordinate password changes with the database administrator. Keep `SECRET` stable for links, routing, decisions and alpha compatibility. Use independent `ENCRYPTION_KEYS` and `EVIDENCE_SEED`. [Read the key management guide](KEYS.md) before upgrading, pinning evidence, rotating keys or restoring. Never publish the resolved Compose configuration, logs containing recipient links or unredacted backups.
 
 ## Configuration
 
@@ -37,7 +37,7 @@ The PostgreSQL image creates the role and password only when initialising an emp
 - `WEBHOOK_URL` and `WEBHOOK_SECRET` enable outbound notifications. Use a dedicated HTTPS endpoint and separate random secret. Consumers must check signatures and timestamps and deduplicate delivery IDs.
 - `SEAL_PATH` must refer to a readable PKCS#12 file **inside** the application container. Mount a secret from outside the repository using a private Compose override, for example a read-only file at `/run/secrets/operator.p12`. Grant the container's Node user read access to the file. Provide `SEAL_PASSWORD` separately. See [PDF verification](PDF.md). No certificate is bundled.
 - Compose uses a named PostgreSQL data volume. Protect the host and encrypted storage, restrict Docker control privileges and use network isolation. The outbound network permits egress. An operator must restrict egress for a private deployment.
-- For a standalone long-running Node installation use `npm ci`, `npm run build`, then `npm start` from the repository root. Provide a private `DATABASE_URL`, `SECRET`, `APP_URL` and initial `SETUP_KEY`. The standalone listener defaults to loopback. Apply the same origin and transport controls to externally hosted PostgreSQL. The schema initialiser requires DDL privileges on the application schema.
+- For a standalone long-running Node installation use `npm ci`, `npm run build`, then `npm start` from the repository root. Provide a private `DATABASE_URL`, `SECRET`, `ENCRYPTION_KEYS`, `EVIDENCE_SEED`, `APP_URL` and initial `SETUP_KEY`. The standalone listener defaults to loopback. Apply the same origin and transport controls to externally hosted PostgreSQL. The schema initialiser requires DDL privileges on the application schema.
 
 ## Before upgrading to alpha.2
 

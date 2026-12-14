@@ -44,7 +44,9 @@ export function installation(dir) {
   if (!lstatSync(dir, { throwIfNoEntry: false })) {
     mkdirSync(dir, { mode: 0o700 });
     const config = {
-      version: 1,
+      version: 2,
+      encryption: secret(),
+      evidence: secret(),
       secret: secret(),
       admin: secret(),
       password: secret(),
@@ -64,7 +66,18 @@ export function installation(dir) {
     throw new Problem(unsafe);
   }
   if (
-    config?.version !== 1 ||
+    ![1, 2].includes(config?.version) ||
+    (config.version === 2 &&
+      (![config.encryption, config.evidence].every(
+        (v) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v),
+      ) ||
+        new Set([
+          config.encryption,
+          config.evidence,
+          config.secret,
+          config.admin,
+          config.password,
+        ]).size !== 5)) ||
     ![config.secret, config.admin, config.password].every(
       (v) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v),
     )
@@ -464,6 +477,12 @@ async function main(args) {
       PORT: String(port),
       HOST: loopback,
       SECRET: keys.secret,
+      ...(keys.version === 2
+        ? {
+            ENCRYPTION_KEYS: keys.encryption,
+            EVIDENCE_SEED: keys.evidence,
+          }
+        : {}),
       SETUP_KEY: key,
       DATABASE_URL: `postgresql://pactora_app:${keys.password}@${loopback}:${databasePort}/pactora`,
     });

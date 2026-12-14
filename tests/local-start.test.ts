@@ -26,13 +26,38 @@ test("the launcher creates one private installation, keeps existing keys and ref
   assert.equal(statSync(dir).mode & 0o777, 0o700);
   assert.equal(statSync(config).mode & 0o777, 0o600);
   assert.deepEqual(installation(dir), first);
-  assert.equal(new Set([first.secret, first.admin, first.password]).size, 3);
+  assert.equal(first.version, 2);
+  assert.equal(
+    new Set([
+      first.secret,
+      first.admin,
+      first.password,
+      first.encryption,
+      first.evidence,
+    ]).size,
+    5,
+  );
   assert(
-    [first.secret, first.admin, first.password].every((s) =>
-      /^[a-f0-9]{64}$/.test(s),
-    ),
+    [
+      first.secret,
+      first.admin,
+      first.password,
+      first.encryption,
+      first.evidence,
+    ].every((s) => /^[a-f0-9]{64}$/.test(s)),
   );
   const original = readFileSync(config);
+  const previous = {
+    version: 1,
+    secret: first.secret,
+    admin: first.admin,
+    password: first.password,
+  };
+  writeFileSync(config, JSON.stringify(previous));
+  assert.deepEqual(installation(dir), previous);
+  writeFileSync(config, JSON.stringify({ ...first, evidence: first.secret }));
+  assert.throws(() => installation(dir));
+  writeFileSync(config, original);
   chmodSync(config, 0o644);
   assert.throws(() => installation(dir));
   assert(readFileSync(config).equals(original));

@@ -1,3 +1,4 @@
+import { Payment } from "./payment";
 import { currencies, precision } from "../shared/model";
 import { ChangeDraft } from "./portfolio";
 import { Verify } from "./verify";
@@ -332,6 +333,9 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
               </>
             )}
             {completed && !archive && <Verify id={d.id} />}
+            {completed && !archive && data.user.role === "owner" && (
+              <Payment doc={d} />
+            )}
             {d.attachments.map((a) => (
               <a
                 key={a.index}

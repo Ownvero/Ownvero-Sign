@@ -1,3 +1,4 @@
+import { payments, stripeEvents } from "./payments.js";
 import { intelligence } from "./intelligence.js";
 import { lifecycle } from "./lifecycle.js";
 import { verificationMaterial } from "./evidence.js";
@@ -69,6 +70,7 @@ app.get("/health", async (_req, res) => {
   await pool.query("select 1 from spaces limit 1");
   res.json({ ok: true });
 });
+stripeEvents(app);
 app.use("/api", (req, res, next) => {
   res.set("cache-control", "no-store");
   if (
@@ -123,6 +125,7 @@ app.use(
   },
 );
 authentication(app);
+payments(app);
 mailboxes(app);
 oidc(app);
 app.get(

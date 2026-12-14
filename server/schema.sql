@@ -91,3 +91,15 @@ create table if not exists workspace_reviews(
   primary key(doc, revision, policy)
 );
 alter table docs add column if not exists archived timestamptz;
+
+create table if not exists checkouts(
+  doc uuid primary key references docs on delete cascade,
+  session text unique not null, intent text unique, amount bigint not null check(amount>0),
+  currency text not null, live boolean not null, link text, expires timestamptz,
+  state text not null default 'Pending' check(state in ('Pending','Expired','Failed','Paid','Partially refunded','Refunded')),
+  refunded bigint not null default 0 check(refunded>=0 and refunded<=amount)
+);
+create table if not exists payment_events(
+  id text primary key, doc uuid not null references checkouts on delete cascade,
+  kind text not null, received timestamptz not null default clock_timestamp()
+);

@@ -1,0 +1,13 @@
+# Optional one-time Checkout
+
+Leave all three Stripe settings empty for ordinary signing. This adapter supports one Stripe account dedicated to one workspace. It uses Stripe Checkout hosted payment URLs. It has no dependency on Stripe in signing, receipt verification or renewal.
+
+1. Use test mode. Find the intended workspace UUID with an authenticated owner’s `GET /api/workspace` response at `user.org`. Set STRIPE_WORKSPACE_ID, STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in the server secret store. Keep mode, account and signing endpoint consistent. Live mode requires an HTTPS origin and remains unapproved.
+2. Configure a dedicated snapshot webhook at `/api/stripe/events` for checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired and charge.refunded. Match Stripe API 2026-11-18.endive. Configure a proxy that preserves exact request bytes. Connect and organisation-level events are outside this adapter.
+3. Complete an agreement with included one-time items. The owner can create one checkout for their frozen total. Share the resulting URL privately. A generic product name avoids sending manuscript text. This path excludes recurring charges, KWD and amounts exceeding eight minor-unit digits. Provider minimums and currency availability also apply.
+4. Check recorded status after a payment attempt. Match the event, account mode, session, amount, currency and intent with the Stripe dashboard. A signature, success URL visit, failed payment, pending payment or invoice cannot set Paid. The handler checks the official SDK signature and de-duplicates event IDs. It applies the cumulative refunded amount monotonically. A refund preceding the paid event returns 409 for provider retry.
+5. Reconcile unmatched events and interrupted creation in Stripe before retrying. The creation idempotency key is bound to document and digest. Stripe can forget keys after its retention window. Never create a second session on an uncertain result. Expired, failed and refunded sessions require manual reconciliation. This version does not initiate refunds, manage disputes or automatically replace sessions. Review payment retention before erasing a document. The checkout record follows its agreement.
+
+[Create session](https://docs.stripe.com/api/checkout/sessions/create) · [Fulfilment](https://docs.stripe.com/payments/checkout/fulfillment) · [Signing](https://docs.stripe.com/webhooks/signature) · [Refunds](https://docs.stripe.com/api/refunds/object)
+
+The PostgreSQL test seeds a Checkout session and uses Stripe SDK test signatures. It checks event handling locally. It makes no live charge and demonstrates no provider acceptance.

@@ -17,6 +17,7 @@ import { verifyPackage } from "./verify.js";
 const protectedColumns = [
   ["members", "id", "mfa"],
   ["members", "id", "pending"],
+  ["checkouts", "doc", "link"],
   ["mailboxes", "org", "credentials"],
   ["mailbox_states", "hashed", "verifier"],
   ["oidc_states", "hashed", "verifier"],
@@ -45,7 +46,7 @@ export async function reconcile(target?: string) {
       if (!(await one(db, "select 1 where current_database()=$1", [target])))
         throw Error("Database mismatch");
       await db.query(
-        "lock table members,mailboxes,mailbox_states,oidc_states,jobs in share row exclusive mode nowait",
+        "lock table members,mailboxes,mailbox_states,oidc_states,jobs,checkouts in share row exclusive mode nowait",
       );
       // The delivery MAC commits to existing ciphertext and recipient authority.
       if (await one(db, "select 1 from jobs where payload is not null limit 1"))

@@ -1,6 +1,7 @@
 import { intelligence } from "./intelligence.js";
 import { lifecycle } from "./lifecycle.js";
 import { verificationMaterial } from "./evidence.js";
+import { enabledPolicies } from "./assurance.js";
 import { resolve } from "node:path";
 import { oidc } from "./oidc.js";
 import { create, version } from "./drafts.js";
@@ -132,6 +133,7 @@ app.get(
     return {
       user: u,
       smtp: await mailAvailable(db, u.org),
+      signingPolicies: enabledPolicies(),
       documents: await rows(
         db,
         summarySQL +

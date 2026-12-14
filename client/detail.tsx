@@ -12,7 +12,7 @@ import {
   Send,
   ShieldCheck,
 } from "lucide-react";
-import type { Terms } from "../shared/model";
+import { privateDelivery, type Terms } from "../shared/model";
 import {
   api,
   request,
@@ -237,6 +237,19 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                     </section>
                   </article>
                 ))}
+              </>
+            )}
+            {(d.links.length > 0 ||
+              (privateDelivery(d.draft) &&
+                editable &&
+                ["In review", "In progress"].includes(d.status))) && (
+              <>
+                {privateDelivery(d.draft) && (
+                  <p>
+                    Personal links are hidden. Check delivery history before
+                    sending reminders.
+                  </p>
+                )}
                 <section className="flex">
                   {data.smtp && (
                     <button

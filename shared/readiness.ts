@@ -3,6 +3,7 @@ import {
   blockers,
   cents,
   price,
+  privateDelivery,
   type Draft,
   type DraftIssue,
   type Field,
@@ -20,7 +21,10 @@ export function issues(
   const result = blockers(d, pages, mail, codes);
   const advise = (tab: DraftIssue["tab"], message: string) =>
     result.push({ tab, block: false, message });
-  if (d.parties.some((p, i) => p.role !== "copy" && !p.otp && !codes[i]))
+  if (
+    !privateDelivery(d) &&
+    d.parties.some((p, i) => p.role !== "copy" && !p.otp && !codes[i])
+  )
     advise(
       "Recipients",
       "Anyone with an unprotected link can act as its recipient. Add an access code for sensitive documents.",

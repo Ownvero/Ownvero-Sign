@@ -11,6 +11,9 @@ import { Dialog, Primary, request, fail, Select, useAction } from "./ui";
 import { Pages } from "./pages";
 import {
   compile,
+  emailChallenge,
+  privateDelivery,
+  assuranceLabels,
   draftSchema,
   type Draft,
   type DraftIssue,
@@ -207,8 +210,13 @@ export function Review({
                   <small>
                     {p.role !== "copy" && (
                       <>
-                        {p.otp || codes[p.i] ? <LockKeyhole /> : null}{" "}
-                        {p.otp ? "Email code · " : ""}
+                        {emailChallenge(draft, p) ||
+                        codes[p.i] ||
+                        draft.assurance === "member" ? (
+                          <LockKeyhole />
+                        ) : null}{" "}
+                        {emailChallenge(draft, p) ? "Email code · " : ""}
+                        {draft.assurance === "member" ? "Authenticator · " : ""}
                         {codes[p.i] ? "Access code · " : ""}
                         {
                           draft.fields.filter((f) => f.party === p.i).length
@@ -224,6 +232,13 @@ export function Review({
               </section>
             ))}
           </section>
+          <p>
+            <b>{assuranceLabels[draft.assurance ?? "handoff"]}</b>
+            <br />
+            {privateDelivery(draft)
+              ? "Signing links go to the recipients’ mailboxes. The workspace cannot display them."
+              : "The owner and document creator can retrieve personal links for private handoff."}
+          </p>
           <p>
             {approval
               ? "Reviewers go first. After approval you release the document for signing. "

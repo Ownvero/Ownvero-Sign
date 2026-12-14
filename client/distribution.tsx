@@ -73,11 +73,25 @@ function CheckCopy({
 
 export function StartForm({ token }: { token: string }) {
   const [key] = useState(() => crypto.randomUUID()),
+    [queued, sent] = useState(false),
     [review, show] = useState<{
       copy: Preview;
       details: Record<string, FormDataEntryValue>;
     }>(),
     { busy, error, run } = useAction();
+  if (queued)
+    return (
+      <article className="gate">
+        <VStack gap={4}>
+          <Brand />
+          <h1>Check your email</h1>
+          <p>
+            Your personal signing link is queued for delivery. If it does not
+            arrive, contact the sender.
+          </p>
+        </VStack>
+      </article>
+    );
   return (
     <article className="gate">
       <form
@@ -116,13 +130,14 @@ export function StartForm({ token }: { token: string }) {
           close={() => show(undefined)}
           confirm={() =>
             void run(async () => {
-              const { url } = await api<{ url: string }>("public/start", {
+              const { url } = await api<{ url?: string }>("public/start", {
                 token,
                 key,
                 ...review.details,
                 reviewed: review.copy.digest,
               });
-              location.replace(url);
+              if (url) location.replace(url);
+              else sent(true);
             })
           }
         >
@@ -271,8 +286,8 @@ export function Distribution({
           </>
         ) : (
           <p>
-            Choose one signer and clear the individual access code to enable
-            these options.
+            Choose one signer, manual sharing or private email delivery and no
+            individual access code.
           </p>
         )}
         {review && (

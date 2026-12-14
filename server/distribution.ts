@@ -17,11 +17,13 @@ import {
 } from "./db.js";
 import {
   compile,
+  privateDelivery,
   validateReady,
   type Draft,
   type User,
 } from "../shared/model.js";
 import { confirmReview, reviewedHash, links, route } from "./workflow.js";
+import { checkPolicy } from "./assurance.js";
 import { commitment } from "./evidence.js";
 import { create } from "./drafts.js";
 import { mailAvailable } from "./mailboxes.js";
@@ -170,7 +172,13 @@ export function distribution(app: Express) {
       }
       check(req.path.endsWith("/form"), "Unknown action", 404);
       const reviewed = reviewedHash.parse(req.body.reviewed);
+      check(
+        d.draft.assurance !== "member",
+        "Member-only requests cannot be published publicly.",
+        400,
+      );
       const test = personalise(d.draft, sample);
+      await checkPolicy(db, d.org, test);
       const { bytes, pages } = await render(compile(test));
       validateReady(test, pages, await mailAvailable(db, d.org));
       confirmReview(reviewed, sha(bytes));
@@ -247,6 +255,14 @@ export function distribution(app: Express) {
         reviewedHash.parse(input.reviewed),
       );
       const d = await getDoc(db, owner, id);
+      if (privateDelivery(d.draft)) {
+        check(
+          d.status === "In progress" && d.expires > new Date(),
+          "Response already submitted",
+          410,
+        );
+        return { queued: true };
+      }
       const [entry] = await links(db, d, owner);
       check(entry, "Response already submitted", 410);
       return { url: entry.url };

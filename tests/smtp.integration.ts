@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { TOTP, Secret } from "otpauth";
 import { SMTPServer } from "smtp-server";
 import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
@@ -72,12 +73,13 @@ test(
       if (path === "preview") return sha(Buffer.from(await res.arrayBuffer()));
       return res.json();
     };
+    const password = randomUUID();
     await send("setup", {
       key: process.env.SETUP_KEY,
       name: "Alex",
       email: randomUUID() + "@example.org",
       workspace: "Local team",
-      password: randomUUID(),
+      password,
     });
     const { id } = await send("documents", {
       draft: {
@@ -255,5 +257,110 @@ test(
     );
     await tick();
     assert.equal(inbox.length, 5, "legitimate messages still deliver");
+    await t.test(
+      "private delivery hides sender links and requires mailbox access, including personal forms",
+      async () => {
+        const draft = {
+          title: "Member details",
+          body: "Details",
+          assurance: "email",
+          parties: [
+            {
+              role: "signer",
+              email: "visitor@example.org",
+              name: "Visitor",
+              order: 1,
+              otp: false,
+            },
+          ],
+        };
+        const path = "documents/" + (await send("documents", { draft })).id;
+        const reviewed = await send("preview", draft);
+        const form = await send(path + "/form", { revision: 1, reviewed });
+        const result = await send("public/start", {
+          key: randomUUID(),
+          token: form.token,
+          name: "Jay",
+          email: "jay@example.org",
+          reviewed,
+        });
+        assert.deepEqual(result, { queued: true });
+        await send(path + "/route", { revision: 1, reviewed });
+        assert.deepEqual((await send(path)).links, []);
+        await tick();
+        const token = inbox
+          .at(-1)
+          ?.replace(/=\r?\n/g, "")
+          .match(/#\/sign\/([\w-]{43}\.[\w-]{43})/)?.[1];
+        assert.ok(token);
+        assert.equal((await send("recipient/challenge", { token })).otp, true);
+        await send("recipient/open", { token }, 403);
+      },
+    );
+    await t.test(
+      "member signing requires a separate enrolled TOTP and rejects replay and suspension",
+      async () => {
+        const draft = {
+          title: "Board resolution",
+          body: "Resolution",
+          assurance: "member",
+          parties: [
+            {
+              role: "signer",
+              email: owner.email,
+              name: "Owner",
+              order: 1,
+              otp: false,
+            },
+          ],
+        };
+        const path = "documents/" + (await send("documents", { draft })).id;
+        const reviewed = await send("preview", draft);
+        await send(path + "/route", { revision: 1, reviewed }, 400);
+        const { secret } = await send("settings/factor", { password });
+        const totp = new TOTP({ secret: Secret.fromBase32(secret) });
+        await send("settings/confirm", { code: totp.generate() });
+        await send(path + "/route", { revision: 1, reviewed });
+        assert.deepEqual((await send(path)).links, []);
+        await tick();
+        const token = inbox
+          .at(-1)
+          ?.replace(/=\r?\n/g, "")
+          .match(/#\/sign\/([\w-]{43}\.[\w-]{43})/)?.[1];
+        assert.ok(token);
+        const accept = {
+          token,
+          digest: reviewed,
+          consent,
+          mark: "Alex",
+          answers: {},
+        };
+        await send("recipient/open", { token }, 403);
+        await send("recipient/act", accept, 403);
+        const authenticator = totp.generate({ timestamp: Date.now() + 30000 });
+        const { factor } = await send("recipient/open", {
+          token,
+          authenticator,
+        });
+        assert.ok(factor);
+        await send("recipient/open", { token, authenticator }, 403);
+        await send("recipient/act", { ...accept, factor: factor + "A" }, 403);
+        await pool.query("update members set suspended=true where id=$1", [
+          owner.id,
+        ]);
+        await send("recipient/act", { ...accept, factor }, 403);
+        await pool.query("update members set suspended=false where id=$1", [
+          owner.id,
+        ]);
+        await send("recipient/act", { ...accept, factor });
+        await send("recipient/act", { ...accept, factor }, 410);
+        assert.ok(
+          (await send(path + "/file/proof")).payload.includes(
+            "member authenticator",
+          ),
+        );
+        await tick();
+      },
+    );
   },
 );

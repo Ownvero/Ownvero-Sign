@@ -1,4 +1,5 @@
 import { enforceApprovalPolicy } from "./policies.js";
+import { checkPolicy, authenticateMember } from "./assurance.js";
 import { create } from "./drafts.js";
 import { mailAvailable } from "./mailboxes.js";
 import { randomInt } from "node:crypto";
@@ -7,6 +8,8 @@ import { z } from "zod";
 import {
   compile,
   consent,
+  privateDelivery,
+  emailChallenge,
   draftSchema,
   validateReady,
   termsSchema,
@@ -41,11 +44,13 @@ import {
 import { enqueue, notify, webhook } from "./jobs.js";
 export async function links(db: DB, d: Doc, u: User) {
   if (
+    privateDelivery(d.draft) ||
     u.role === "viewer" ||
     (u.role !== "owner" && u.id !== d.owner) ||
-    d.expires <= new Date()
+    !live(d)
   )
     return [];
+  verifyFiles(d);
   return (await decisions(db, d.id)).flatMap((r) =>
     r.nonce ? [{ index: r.idx, url: link(r.nonce) }] : [],
   );
@@ -102,6 +107,7 @@ export async function route(db: DB, d: Doc, actor: string, body: unknown) {
     "This draft changed",
     409,
   );
+  await checkPolicy(db, d.org, d.draft);
   await db.query("delete from forms where doc=$1", [d.id]);
   const { bytes, pages } = await render(compile(d.draft));
   validateReady(d.draft, pages, await mailAvailable(db, d.org), codes);
@@ -137,6 +143,7 @@ export async function route(db: DB, d: Doc, actor: string, body: unknown) {
   );
   d.digest = digest;
   await enforceApprovalPolicy(db, d, digest);
+  await log(db, d.id, actor, "Signing policy", d.draft.assurance ?? "handoff");
   await log(db, d.id, actor, "Locked", binding);
   if (review) {
     await log(db, d.id, actor, "Review requested", digest);
@@ -296,12 +303,17 @@ async function recipient(
   const all = await decisions(db, d.id),
     r = all.find((x) => x.nonce === nonce);
   check(r && !r.at && pending(d, all).includes(r.idx), gone, 410);
+  verifyFiles(d);
   const p = d.draft.parties[r.idx];
+  const otp = emailChallenge(d.draft, p),
+    memberFactor = d.draft.assurance === "member";
+  check(d.draft.assurance !== "access" || r.code, "Missing access code", 409);
   check(r.attempts < 6, "Request a fresh link from the sender", 429);
-  if (action === "challenge") return { code: !!r.code, otp: p.otp };
+  if (action === "challenge")
+    return { code: !!r.code, otp, authenticator: memberFactor };
   if (action === "otp") {
     check(
-      p.otp &&
+      otp &&
         (await mailAvailable(db, d.org)) &&
         (!r.requested || Date.now() - r.requested.getTime() > 60000),
       "Wait a minute before requesting another code",
@@ -323,26 +335,29 @@ async function recipient(
     );
     return { ok: true };
   }
+  let factor: string | boolean = true;
   if (
     (r.code &&
       !equal(
         r.code,
         mac(d.id + ":" + r.idx + ":" + String(body.code || "")),
       )) ||
-    (p.otp &&
+    (otp &&
       (!r.otp ||
         r.valid <= new Date() ||
-        !equal(r.otp, mac(nonce + String(body.otp || "")))))
+        !equal(r.otp, mac(nonce + String(body.otp || ""))))) ||
+    (memberFactor &&
+      !(factor = await authenticateMember(db, d, p, nonce, action, body)))
   ) {
     await db.query("update decisions set attempts=attempts+1 where nonce=$1", [
       nonce,
     ]);
     return { denied: true };
   }
-  verifyFiles(d);
   await verifyDecisions(db, d, all);
   if (action === "open")
     return {
+      factor: typeof factor === "string" ? factor : undefined,
       name: p.name,
       title: compile(d.draft).title,
       role: p.role,
@@ -445,7 +460,8 @@ async function recipient(
       answers: sha(JSON.stringify(answers)),
       auth: [
         r.code ? "access code" : "",
-        p.otp ? "email OTP" : "",
+        otp ? "email OTP" : "",
+        memberFactor ? "member authenticator" : "",
         "personal link",
       ].filter(Boolean),
     }),
@@ -605,6 +621,13 @@ export function workflow(app: Express) {
         );
         verifyFiles(d);
         confirmReview(reviewedHash.parse(req.body.reviewed), d.digest);
+        await checkPolicy(db, d.org, d.draft);
+        if (privateDelivery(d.draft))
+          check(
+            await mailAvailable(db, d.org),
+            "Restore the mailbox before release.",
+            409,
+          );
         await verifyDecisions(db, d, await decisions(db, id));
         await enforceApprovalPolicy(db, d, d.digest);
         await send(db, d, u.email);

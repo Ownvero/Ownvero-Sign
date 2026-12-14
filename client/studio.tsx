@@ -33,6 +33,10 @@ import {
 import { VStack } from "@astryxdesign/core/Stack";
 import {
   amount,
+  assurances,
+  assuranceLabels,
+  privateDelivery,
+  type Assurance,
   price,
   totals,
   lineSchema,
@@ -618,9 +622,39 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
             )}
             {tab === "Recipients" && (
               <>
+                <Select
+                  label="Signing policy"
+                  value={d.assurance ?? "handoff"}
+                  options={assurances.map((v) => [
+                    v,
+                    assuranceLabels[v] +
+                      (data.signingPolicies.includes(v)
+                        ? ""
+                        : " · unavailable"),
+                  ])}
+                  onChange={(value) =>
+                    change({ assurance: value as Assurance })
+                  }
+                />
+                {!data.signingPolicies.includes(d.assurance ?? "handoff") && (
+                  <p className="error" role="alert">
+                    Choose a policy allowed by this installation.
+                  </p>
+                )}
+                <small>
+                  {privateDelivery(d)
+                    ? d.assurance === "member"
+                      ? "Only active workspace members can participate. Each needs an email link and a fresh code from their enrolled authenticator."
+                      : "Recipients receive a link and a code in the same mailbox. This checks mailbox access only. Personal links stay hidden from the sender."
+                    : d.assurance === "access"
+                      ? "Provide each recipient’s code through a separate channel. The owner and document creator can retrieve the links."
+                      : "The owner and document creator can retrieve personal links. Without a separate code, anyone holding a link can act."}
+                </small>
                 <h2>Signing order</h2>
                 <Distribution
                   enabled={
+                    d.assurance !== "access" &&
+                    d.assurance !== "member" &&
                     parties.length === 1 &&
                     parties[0].role === "signer" &&
                     !codes[0]
@@ -724,7 +758,7 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                           Share separately. Codes are set at send time and won’t
                           be saved with the draft.
                         </small>
-                        {data.smtp && (
+                        {data.smtp && d.assurance !== "email" && (
                           <label className="check">
                             <input
                               type="checkbox"

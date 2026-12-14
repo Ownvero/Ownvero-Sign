@@ -17,7 +17,13 @@ function jump(id: string) {
   const target = area.querySelector<HTMLElement>("input,select,canvas") || area;
   target.focus({ preventScroll: true });
 }
+interface Challenge {
+  otp: boolean;
+  code: boolean;
+  authenticator: boolean;
+}
 interface Review {
+  factor?: string;
   name: string;
   role: string;
   title: string;
@@ -82,7 +88,8 @@ function Draw({ save }: { save: (image: string) => void }) {
 }
 export function Signing({ token }: { token: string }) {
   const { error, run, busy } = useAction();
-  const [challenge, set] = useState<{ otp: boolean; code: boolean }>(),
+  const [challenge, set] = useState<Challenge>(),
+    [authenticator, auth] = useState(""),
     [code, c] = useState(""),
     [otp, o] = useState(""),
     [sent, notify] = useState(false);
@@ -96,10 +103,15 @@ export function Signing({ token }: { token: string }) {
     [mode, select] = useState("Type"),
     [ok, consented] = useState(false),
     [answers, fill] = useState<Record<number, string>>({});
-  const credentials = { token, code, otp };
+  const credentials = { token, code, otp, factor: info?.factor };
   async function open() {
-    const data = await api<Review>("recipient/open", credentials);
-    const blob = await (await request("recipient/file", credentials)).blob();
+    const data = await api<Review>("recipient/open", {
+      ...credentials,
+      authenticator,
+    });
+    const blob = await (
+      await request("recipient/file", { ...credentials, factor: data.factor })
+    ).blob();
     const digest = await sha256(await blob.arrayBuffer());
     if (digest !== data.digest) throw Error("File integrity check failed");
     pdf(blob);
@@ -108,11 +120,8 @@ export function Signing({ token }: { token: string }) {
   const firstOpen = useEffectEvent(open);
   useEffect(() => {
     void run(async () => {
-      const check = await api<{ otp: boolean; code: boolean }>(
-        "recipient/challenge",
-        { token },
-      );
-      if (check.otp || check.code) set(check);
+      const check = await api<Challenge>("recipient/challenge", { token });
+      if (check.otp || check.code || check.authenticator) set(check);
       else await firstOpen();
     });
   }, [token, run]);
@@ -198,7 +207,7 @@ export function Signing({ token }: { token: string }) {
       ) : !info ? (
         <section className="gate">
           <VStack gap={4}>
-            <h1>{challenge ? "Verify your identity" : "Review document"}</h1>
+            <h1>{challenge ? "Confirm access" : "Review document"}</h1>
             {error}
             {challenge?.code && (
               <Input
@@ -227,6 +236,22 @@ export function Signing({ token }: { token: string }) {
                   value={otp}
                   onChange={(e) => o(e.target.value)}
                 />
+              </>
+            )}
+            {challenge?.authenticator && (
+              <>
+                <Input
+                  label="Authenticator code"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={authenticator}
+                  onChange={(e) => auth(e.target.value)}
+                />
+                <small>
+                  Use a fresh code from your workspace authenticator. Complete
+                  your review within ten minutes.
+                </small>
               </>
             )}
             {challenge && (

@@ -93,6 +93,10 @@ export function Starter({
       const options = { order: 1, otp: data.smtp };
       const result = draftSchema.safeParse({
         ...proposal,
+        assurance:
+          data.smtp && data.signingPolicies.includes("email")
+            ? "email"
+            : data.signingPolicies[0],
         terms: {
           ...template.terms,
           counterparty: client,

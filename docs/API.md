@@ -82,3 +82,18 @@ Call `receiveWebhook(client, secret, request.headers, rawBody)` with the raw Buf
 ## Embedded signing
 
 Set EMBED_ORIGIN to one trusted HTTPS origin with no trailing slash. Only /embed permits that frame ancestor. Keep the host free from third-party scripts and URL logging. An operator with access to an active personal link can replace the path / with /embed while preserving its fragment, resulting in `https://installation.example/embed#/sign/<credential>`. Use an iframe with a descriptive title and a no-referrer policy. The fragment carries personal signing authority. Never reuse it between people. The standard sign page, one-time use, access codes, expiry and consent checks still apply. No general-purpose API for minting signing links is exposed. Real external host behaviour needs validation.
+
+## Signing policy
+
+Choose the policy in **Recipients** before locking. An operator may set a comma-separated allowlist such as `SIGNING_POLICIES=email,member` on every application instance. If unset, all options are available. Unknown or empty values block new issuance. The server checks the allowlist at routing, form publication and approved release. Restricting it does not change already-issued personal grants. Void any earlier requests that no longer meet policy.
+
+| Draft assurance | Requirements and link custody |
+|---|---|
+| `handoff` (also used for older drafts without a policy) | The owner and document creator with editing access can retrieve active links. Enable individual email or access codes as needed. |
+| `access` | Manual handoff with a separate code for each decision. Communicate each code through a different channel. Send individual requests. |
+| `email` | Mail delivery and a code sent to the same mailbox for each decision. The workspace and public form response never return the signing URL. This checks mailbox access only. |
+| `member` | Personal links are delivered only by mail. Every decision requires an active member in the same workspace, an enrolled authenticator and a fresh six-digit TOTP. No public forms. |
+
+The access method appears in the signed history. Private delivery still relies on mailbox security and the operator. Administrators with infrastructure or mail transport access may be able to inspect messages. None of these policies verifies real-world identity.
+
+For the member policy, `recipient/challenge` indicates `authenticator`. Send a fresh code as `authenticator` to `recipient/open` with the other required challenges. Pass the returned `factor` with the original credentials on subsequent actions, including reading the PDF. It is bound to the current signing link, enrolled factor, member and frozen commitment, and expires after ten minutes. A workspace session or a previously consumed TOTP cannot substitute. Reopen the signing link with a fresh code after expiry. Six failed attempts require a replacement link.

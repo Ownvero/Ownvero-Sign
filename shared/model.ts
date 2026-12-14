@@ -107,8 +107,17 @@ export const lineSchema = z.strictObject({
   included: z.boolean(),
 });
 export type Line = z.infer<typeof lineSchema>;
+export const assurances = ["handoff", "access", "email", "member"] as const;
+export type Assurance = (typeof assurances)[number];
+export const assuranceLabels: Record<Assurance, string> = {
+  handoff: "Manual sharing allowed",
+  access: "Separate access code for everyone",
+  email: "Private email delivery and email code",
+  member: "Private email delivery and member authenticator",
+};
 export const draftSchema = z
   .strictObject({
+    assurance: z.enum(assurances).optional(),
     title: z.string().trim().min(1).max(140),
     body: z.string().max(80000).default(""),
     header: z.string().max(120).default(""),
@@ -138,6 +147,10 @@ export const draftSchema = z
     message: "Check each price against the currency precision.",
   });
 export type Draft = z.infer<typeof draftSchema>;
+export const privateDelivery = (draft: Draft) =>
+  draft.assurance === "email" || draft.assurance === "member";
+export const emailChallenge = (draft: Draft, p: Party) =>
+  draft.assurance === "email" || p.otp;
 
 // Historical name retained for API callers. The result is in the currency's minor unit.
 export function cents(value: string, currency: Currency = "GBP") {
@@ -270,6 +283,8 @@ export function blockers(
     block("Write", "Check the variable and conditional clause brackets.");
   if (!d.parties.some((p) => p.role === "signer"))
     block("Recipients", "Add a signer.");
+  if (privateDelivery(d) && !smtp)
+    block("Recipients", "Connect a mailbox for private delivery.");
   const seen = new Set<string>();
   for (const [i, p] of d.parties.entries()) {
     const email = p.email.trim().toLowerCase();
@@ -281,6 +296,11 @@ export function blockers(
     if (email && seen.has(email))
       block("Recipients", "Use a different email for each recipient.");
     seen.add(email);
+    if (d.assurance === "access" && p.role !== "copy" && !codes[i])
+      block(
+        "Recipients",
+        "Give each reviewer, witness and signer a separate access code.",
+      );
     if ((p.otp || p.role === "copy") && !smtp)
       block(
         "Recipients",
@@ -415,6 +435,7 @@ export type Dashboard = {
   tasks: Task[];
   assets: Asset[];
   smtp: boolean;
+  signingPolicies: Assurance[];
   members: User[];
   memberEvents: {
     seq: string;

@@ -54,3 +54,11 @@ Single-script Arabic and Hebrew paragraphs, headings, document titles, headers, 
 Use plain unpointed Hebrew or standard Arabic letters. Combining marks, unsupported letters, mixed-script runs, inline emphasis and oversized words are rejected in this mode. It does not implement the complete Unicode Bidirectional Algorithm. Check each language in an independent PDF viewer. When comparing extracted Arabic, apply Unicode NFKC normalisation and account for viewer-inserted directional markers. Preserve original bytes for any signature verification.
 
 The [right-to-left regression](../tests/rtl.test.ts) renders and extracts text from a frozen copy, completed PDF and certificate. A separate synthetic review PDF was independently rendered with Poppler and checked with pdftotext. This is a display check, with no claim of accessibility certification or language review.
+
+## Image descriptions
+
+After adding an image or importing a visual PDF page, expand **Write → Image descriptions** and describe each image in up to 1,200 characters. For example, describe a diagram's conclusions and include the labels that change its meaning. Supply a reviewed transcription for text-only scans or use an accessible source when the description would be too long.
+
+Every description appears in the PDF as selectable text in an appendix that references the displayed page. The image also has a PDF marked-content figure with an Alt property. Reordering pages changes the references. Repeated placements repeat the description. Check the appendix and placement before sharing. Descriptions form part of the reviewed PDF bytes. The appendix is available to every recipient.
+
+The appendix keeps existing content pages in place. It adds pages to the signed document. This is partial accessibility support. The PDF lacks a full tagged reading order and PDF/UA certification. Screen reader behaviour requires separate validation.

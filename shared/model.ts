@@ -124,6 +124,9 @@ export const draftSchema = z
     body: z.string().max(80000).default(""),
     header: z.string().max(120).default(""),
     footer: z.string().max(120).default(""),
+    imageDescriptions: z
+      .record(z.string().regex(/^(?:[0-9]|[1-5][0-9])$/), z.string().max(1200))
+      .optional(),
     pageSizes: z
       .record(
         z.string().regex(/^(?:[0-9]|[1-5][0-9])$/),
@@ -318,7 +321,12 @@ export function blockers(
     if (email && seen.has(email))
       block("Recipients", "Use a different email for each recipient.");
     seen.add(email);
-    if (!internalReview && d.assurance === "access" && p.role !== "copy" && !codes[i])
+    if (
+      !internalReview &&
+      d.assurance === "access" &&
+      p.role !== "copy" &&
+      !codes[i]
+    )
       block(
         "Recipients",
         "Give each reviewer, witness and signer a separate access code.",

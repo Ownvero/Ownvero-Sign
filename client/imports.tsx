@@ -175,3 +175,49 @@ export function Originals({
     </details>
   );
 }
+
+export function ImageDescriptions({
+  draft,
+  change,
+}: {
+  draft: Draft;
+  change: (patch: Partial<Draft>) => void;
+}) {
+  const images = new Map<number, string>();
+  for (const line of draft.body.split(/\r?\n/)) {
+    const match = /^\[(image|page):(\d+)\]$/.exec(line.trim());
+    if (match && draft.images[Number(match[2])])
+      images.set(Number(match[2]), match[1]);
+  }
+  if (!images.size) return null;
+  return (
+    <details>
+      <summary>Image descriptions</summary>
+      <VStack gap={2}>
+        <small>
+          Describe essential text and visual information. These descriptions
+          appear on extra pages at the end of the PDF for everyone to review.
+        </small>
+        {Array.from(images, ([id, type]) => (
+          <label className="input" key={id}>
+            Description for [{type}:{id}]
+            <textarea
+              dir="auto"
+              rows={3}
+              maxLength={1200}
+              value={draft.imageDescriptions?.[id] ?? ""}
+              onChange={(event) =>
+                change({
+                  imageDescriptions: {
+                    ...draft.imageDescriptions,
+                    [id]: event.target.value,
+                  },
+                })
+              }
+            />
+          </label>
+        ))}
+      </VStack>
+    </details>
+  );
+}

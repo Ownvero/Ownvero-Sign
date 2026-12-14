@@ -65,7 +65,7 @@ import {
   type DocumentProps,
 } from "./ui";
 import { Pages } from "./pages";
-import { Originals, importFiles } from "./imports";
+import { Originals, importFiles, ImageDescriptions } from "./imports";
 import { TermsForm } from "./detail";
 const first: Party = {
   name: "",
@@ -377,6 +377,7 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
         <input
           className="title"
           aria-label="Document title"
+          dir="auto"
           value={d.title}
           maxLength={140}
           onChange={(e) => change({ title: e.target.value })}
@@ -539,6 +540,7 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                 <textarea
                   ref={input}
                   aria-label="Document content"
+                  dir="auto"
                   className="editor"
                   placeholder="Write your agreement here. Use ## for a heading, **bold** for emphasis or {{client}} for a variable."
                   value={d.body}
@@ -572,6 +574,7 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                   Import editable PDF text without layout
                 </label>
                 {retained && <p role="status">{retained}</p>}
+                <ImageDescriptions draft={d} change={change} />
                 <Originals id={doc.id} updated={importCount} />
                 <Negotiation
                   id={doc.id}

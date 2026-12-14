@@ -245,3 +245,29 @@ test("imported page geometry survives scaling and prevents placement against a d
   input.pageSizes[0].height = 670;
   await assert.rejects(render(input), RangeError);
 });
+
+test("an image description follows its page in a visible and extractable appendix without shifting prior pages", async () => {
+  const data = await image();
+  const source = {
+    ...draft,
+    body: "[page:0]\n---\nFee payable on delivery",
+    images: [data],
+  };
+  const plain = await render(source);
+  const input = {
+    ...source,
+    imageDescriptions: {
+      0: "Ground floor plan with two accessible entrances.",
+    },
+  };
+  const withDescription = await render(input);
+  assert.equal(withDescription.pages, plain.pages + 1);
+  assert.notDeepEqual(withDescription.bytes, plain.bytes);
+  const { parse } = await import("../server/parser.js");
+  const result = JSON.parse(
+    (await parse(withDescription.bytes, "pdf")).toString(),
+  );
+  assert.match(result.pages[1].text, /Fee payable on delivery/);
+  assert.match(result.pages[2].text, /Page 1/);
+  assert.match(result.pages[2].text, /two accessible entrances/);
+});

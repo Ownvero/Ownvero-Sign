@@ -100,7 +100,7 @@ export function Pages({
         pages.map((src, i) => (
           <figure key={String(i + 1)} className="paper">
             <img src={src} alt={"Page " + (i + 1) + " of " + pages.length} />
-            <p className="page-text">
+            <p className="page-text" dir="auto">
               {labels[i] || "Image page. Text is unavailable."}
             </p>
             {overlay?.(i + 1)}

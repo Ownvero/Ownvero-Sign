@@ -15,11 +15,19 @@ import {
   wrap,
 } from "./pdf-layout.js";
 
+import { drawFigure } from "./figure.js";
 import { imageLoader } from "./pdf-images.js";
 
 type Composition = Pick<
   Draft,
-  "body" | "title" | "header" | "footer" | "images" | "pageSizes" | "theme"
+  | "body"
+  | "title"
+  | "header"
+  | "footer"
+  | "images"
+  | "pageSizes"
+  | "theme"
+  | "imageDescriptions"
 >;
 const margin = sheet.margin;
 const maxPages = 100;
@@ -45,9 +53,16 @@ export async function render(
       : draft.theme === "Graphite"
         ? rgb(0.94, 0.94, 0.94)
         : tint;
+  const descriptions: { page: number; text: string }[] = [];
   const fonts = await documentFonts(
     doc,
-    [draft.title, draft.header, draft.body, draft.footer].join("\n"),
+    [
+      draft.title,
+      draft.header,
+      draft.body,
+      draft.footer,
+      ...Object.values(draft.imageDescriptions ?? {}),
+    ].join("\n"),
   );
   if (rightToLeft(draft.title))
     wrap(draft.title, fonts, 24, contentWidth, true);
@@ -157,7 +172,12 @@ export async function render(
     }
     const graphic = /^\[(image|page):(\d+)\]$/.exec(line);
     if (graphic) {
-      const asset = await image(draft.images[Number(graphic[2])]);
+      const index = Number(graphic[2]);
+      const asset = await image(draft.images[index]);
+      const description = draft.imageDescriptions?.[index]
+        ?.trim()
+        .normalize("NFC")
+        .replace(/\s+/g, " ");
       if (graphic[1] === "page") {
         checkPage();
         const size = draft.pageSizes?.[graphic[2]];
@@ -172,9 +192,12 @@ export async function render(
           );
         if (Math.min(width, height) < 150)
           throw new RangeError("The page is too narrow to use as a document.");
-        doc
-          .addPage([width, height])
-          .drawImage(asset, { x: 0, y: 0, width, height });
+        drawFigure(
+          doc.addPage([width, height]),
+          asset,
+          { x: 0, y: 0, width, height },
+          description,
+        );
         page = undefined;
         top = sheet.top;
       } else {
@@ -183,14 +206,21 @@ export async function render(
           Math.min(355, asset.height),
         );
         const target = room(height);
-        target.drawImage(asset, {
-          x: margin + (contentWidth - width) / 2,
-          y: sheet.height - top - height,
-          width,
-          height,
-        });
+        drawFigure(
+          target,
+          asset,
+          {
+            x: margin + (contentWidth - width) / 2,
+            y: sheet.height - top - height,
+            width,
+            height,
+          },
+          description,
+        );
         top += height + 12;
       }
+      if (description)
+        descriptions.push({ page: doc.getPageCount(), text: description });
       continue;
     }
     if (line.includes(" || ")) {
@@ -200,6 +230,19 @@ export async function render(
     const heading = /^(#{1,3})\s+(.+)$/.exec(line);
     if (heading) paragraph(heading[2], heading[1].length);
     else paragraph(line.replace(/^[-*] /, "• "));
+  }
+  if (descriptions.length) {
+    page = undefined;
+    top = sheet.top;
+    paragraph("Image descriptions", 1, false);
+    for (const [index, item] of descriptions.entries()) {
+      paragraph(
+        "Page " + item.page + " · Description " + (index + 1),
+        3,
+        false,
+      );
+      paragraph(item.text, 4, false);
+    }
   }
   if (!doc.getPageCount()) throw new RangeError("Add a page before sending.");
   return { bytes: Buffer.from(await doc.save()), pages: doc.getPageCount() };

@@ -45,6 +45,20 @@ test("bounded catalogue keeps microsecond ties and binds search cursors to a ten
     ),
     ids.sort().reverse(),
   );
+  // Both the ordered and selective paths must return the same ordering.
+  await pool.query(
+    `insert into docs(org,owner,draft,terms,updated)
+    select org,owner,jsonb_build_object('title','Plant hire '||i,'body','Construction'),terms,
+           timestamptz '2026-06-01 00:00Z'+i*interval '1 second'
+    from docs cross join generate_series(1,257) i where id=$1`,
+    [ids[0]],
+  );
+  const broad = await first("v1/documents?q=construction");
+  assert.equal(broad.documents[0].title, "Plant hire 257");
+  const narrower = await first(
+    "v1/documents?q=construction&cursor=" + broad.nextCursor,
+  );
+  assert.equal(narrower.documents[0].title, "Plant hire 207");
   const { key } = await first("settings/key", { scope: "read" });
   const get = () =>
     fetch(url + "/api/" + path, {

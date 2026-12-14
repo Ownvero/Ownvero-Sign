@@ -41,6 +41,20 @@ export const catalogue = member("read", async (db, u, req) => {
       Buffer.from(position, "base64url").toString("utf8"),
     );
   }
+  // A date-ordered LIMIT can make PostgreSQL walk an entire workspace
+  // looking for rare text. Give the GIN index an unordered, bounded search
+  // first. If that fills, order the complete match set before paging.
+  const matching = `select d.id,d.updated from docs d
+    where d.org=$1 and ($2::text is null or d.status=$2)
+      and ($3='' or to_tsvector('simple',coalesce(d.draft->>'title','')||' '||coalesce(d.draft->>'body','')) @@ plainto_tsquery('simple',$3))
+      and ($4::timestamptz is null or (d.updated,d.id) < ($4,$5::uuid))`;
+  const order = "order by d.updated desc,d.id desc limit $6";
+  const page = q
+    ? `with candidates as materialized (${matching} limit 256)
+       select id,updated from candidates where (select count(*) from candidates)<256
+       union all
+       (${matching} and (select count(*) from candidates)=256 ${order})`
+    : `${matching} ${order}`;
   // Preserve the full PostgreSQL timestamp. Date objects would drop
   // microseconds and skip records between page boundaries.
   const documents = await rows(
@@ -49,11 +63,8 @@ export const catalogue = member("read", async (db, u, req) => {
     select d.id, d.status, d.revision, d.draft->>'title' as title, d.terms,
            to_char(d.updated at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as updated,
            (select m.name from members m where m.id=d.owner and m.org=d.org) as owner
-    from docs d
-    where d.org=$1 and ($2::text is null or d.status=$2)
-      and ($3='' or to_tsvector('simple',coalesce(d.draft->>'title','')||' '||coalesce(d.draft->>'body','')) @@ plainto_tsquery('simple',$3))
-      and ($4::timestamptz is null or (d.updated,d.id) < ($4,$5::uuid))
-    order by d.updated desc,d.id desc limit $6`,
+    from (${page}) p join docs d on d.id=p.id and d.org=$1
+    order by p.updated desc,p.id desc limit $6`,
     [u.org, status, q, before, tie, limit + 1],
   );
   let nextCursor: string | null = null;

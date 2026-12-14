@@ -6,6 +6,7 @@ import { once } from "node:events";
 import { draftSchema, emptyTerms } from "../shared/model.js";
 
 const size = Number(process.argv[2] ?? 10000);
+const repeat = process.argv[3] === "--resample";
 const levels = [10000, 100000, 1000000];
 assert(levels.includes(size), "Choose 10000, 100000 or 1000000");
 const target = new URL(process.env.SCALE_DATABASE_URL || "");
@@ -94,32 +95,42 @@ async function sample(route: (n: number) => string, length: number) {
   };
 }
 async function run() {
-  assert.equal(
-    (
-      await pool.query(
-        `select 1 from pg_catalog.pg_tables where schemaname='public' limit 1`,
-      )
-    ).rowCount,
-    0,
-    "Target must be empty",
-  );
-  await init();
+  if (!repeat)
+    assert.equal(
+      (
+        await pool.query(
+          `select 1 from pg_catalog.pg_tables where schemaname='public' limit 1`,
+        )
+      ).rowCount,
+      0,
+      "Target must be empty",
+    );
+  if (!repeat) await init();
   const env = (
     await pool.query(`select current_setting('server_version') as postgres,current_setting('shared_buffers') as buffers,
   current_setting('fsync') as fsync,current_setting('max_parallel_workers_per_gather') as parallel,current_setting('max_wal_size') as wal`)
   ).rows[0];
   console.log(JSON.stringify({ env, node: process.version }));
-  const { id, org } = (
-    await pool.query(`with sp as (insert into spaces(name) values('Heating maintenance test fixture') returning id)
+  const owner = repeat
+    ? (
+        await pool.query(`select m.id,m.org from members m join spaces s on s.id=m.org
+     where m.email='bench@example.org' and m.password='unused' and s.name='Heating maintenance test fixture'
+     and (select count(*) from spaces)=1 and (select count(*) from members)=1
+     and not exists(select 1 from docs where status<>'Draft' or source is not null or final is not null)`)
+      ).rows[0]
+    : (
+        await pool.query(`with sp as (insert into spaces(name) values('Heating maintenance test fixture') returning id)
   insert into members(org,name,email,password,role) select id,'Alex Smith','bench@example.org','unused','owner' from sp returning id,org`)
-  ).rows[0];
+      ).rows[0];
+  assert(owner, "Re-sampling requires the isolated sizing fixture");
+  const { id, org } = owner;
   await pool.query(
     "insert into api_keys(hashed,member,scope) values($1,$2,'read')",
     [sha(key), id],
   );
   try {
-    let loaded = 0;
-    for (const n of levels.filter((s) => s <= size)) {
+    let loaded = repeat ? size : 0;
+    for (const n of repeat ? [size] : levels.filter((s) => s <= size)) {
       const added = n - loaded;
       const start = measure();
       while (loaded < n) {
@@ -136,7 +147,7 @@ async function run() {
         );
         loaded = end;
       }
-      const insertMs = Math.round(measure() - start);
+      const insertMs = repeat ? 0 : Math.round(measure() - start);
       await pool.query("analyze docs");
       const storage = (
         await pool.query(`select count(*)::int as count,pg_total_relation_size('docs')::bigint as bytes,
@@ -189,7 +200,7 @@ async function run() {
           storage,
           added,
           insertMs,
-          perSecond: Math.round((1000 * added) / insertMs),
+          perSecond: repeat ? null : Math.round((1000 * added) / insertMs),
           unique,
           frequent,
           pages,

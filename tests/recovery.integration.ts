@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
 
 test("offline recovery checks credentials and rewraps atomically only on the named, drained database", async (t) => {
@@ -21,7 +21,8 @@ test("offline recovery checks credentials and rewraps atomically only on the nam
     next = secret();
   process.env.ENCRYPTION_KEYS = first;
   process.env.EVIDENCE_SEED = secret();
-  const { pool, init, encrypt, decrypt } = await import("../server/db.js");
+  const { pool, init, encrypt, decrypt, sha, mac } =
+    await import("../server/db.js");
   t.after(() => pool.end());
   await init();
   const { reconcile } = await import("../scripts/reconcile.js");
@@ -49,4 +50,25 @@ test("offline recovery checks credentials and rewraps atomically only on the nam
   assert.equal(decrypt((await stored()).mfa), "first-factor");
   assert.throws(() => decrypt(before));
   assert.equal((await reconcile()).rewrapped, 0);
+  const { id } = (
+    await pool.query(
+      "insert into docs(org,owner,draft,terms) select org,id,'{}','{}' from members returning id",
+    )
+  ).rows[0];
+  const original = randomUUID();
+  const data = Buffer.from("unchanged bytes");
+  const digest = sha(data);
+  const tag = mac(
+    "original:" +
+      JSON.stringify([id, original, 1, "terms.pdf", "pdf", digest, true]),
+  );
+  await pool.query(
+    "insert into originals(id,doc,revision,name,kind,sha,bytes,preserved,authority) values ($1,$2,1,'terms.pdf','pdf',$3,$4,true,$5)",
+    [original, id, digest, data, tag],
+  );
+  assert.equal((await reconcile()).originals, 1);
+  await pool.query("update originals set name='different.pdf'");
+  await assert.rejects(reconcile());
+  await pool.query("update originals set name='terms.pdf',bytes='changed'");
+  await assert.rejects(reconcile());
 });

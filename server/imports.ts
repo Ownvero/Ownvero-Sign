@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { Express } from "express";
 import { z } from "zod";
 import { member } from "./auth.js";
-import { check, equal, getDoc, log, mac, one, rows, sha } from "./db.js";
+import { check, getDoc, log, one, rows, sha } from "./db.js";
+import { type Original, bind, authenticate } from "./originals.js";
 import { imageSize } from "./image-header.js";
 import { ImageQueue } from "./image-process.js";
 import { parse } from "./parser.js";
@@ -67,38 +68,7 @@ async function convert(bytes: Buffer, kind: "pdf" | "docx") {
   });
 }
 
-type Original = {
-  id: string;
-  revision: number;
-  name: string;
-  kind: "pdf" | "docx";
-  sha: string;
-  preserved: boolean;
-};
 const columns = "id, revision, name, kind, sha, preserved";
-const bind = (doc: string, o: Original) =>
-  mac(
-    "original:" +
-      JSON.stringify([
-        doc,
-        o.id,
-        o.revision,
-        o.name,
-        o.kind,
-        o.sha,
-        o.preserved,
-      ]),
-  );
-function authenticate(
-  doc: string,
-  o: Original & { authority: string; bytes: Buffer },
-) {
-  check(
-    equal(o.authority, bind(doc, o)) && o.sha === sha(o.bytes),
-    "Original failed integrity checks",
-    409,
-  );
-}
 
 export function imports(app: Express) {
   const path = "/api/documents/:id/originals";

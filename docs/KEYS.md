@@ -46,9 +46,9 @@ From the matching built checkout supply DATABASE_URL pointing at the isolated ta
 node dist/scripts/reconcile.js
 ```
 
-This checks application decryption, event chains, routing commitments, decision receipts, completed packages against the configured trust set and stored events through completion, and archived PDF and file digests. A successful run reports counts. A failure returns nonzero. Keep the target isolated on any failure. A database with no records requiring a particular key cannot demonstrate recovery of that key. Check the independent register, issuer chain and original archive separately. Reconciliation cannot establish a complete historical event set after completion without an independent anchor. It does not contact providers or establish recipient identity or delivery.
+This checks application decryption, event chains, routing commitments, decision receipts, completed packages against the configured trust set and stored events through completion, retained source bytes and authenticated source metadata, and archived PDF and file digests. A successful run reports counts. A failure returns nonzero. Keep the target isolated on any failure. A database with no records requiring a particular key cannot demonstrate recovery of that key. Check the independent register, issuer chain and original archive separately. Reconciliation cannot establish a complete historical event set after completion without an independent anchor. It does not contact providers or establish recipient identity or delivery.
 
-After a clean recovery check and verified backup, prepend the new AES key while retaining every previous key in ENCRYPTION_KEYS. To intentionally rewrite stored MFA, pending enrolment, mailbox and provider state secrets, confirm the database name. For example, on the offline target named pactora_restore run the following.
+After a clean recovery check and verified backup, prepend the new AES key while retaining every previous key in ENCRYPTION_KEYS. To intentionally rewrite stored MFA, pending enrolment, checkout links, mailbox and provider state secrets, confirm the database name. For example, on the offline target named pactora_restore run the following.
 
 ```sh
 node dist/scripts/reconcile.js --rewrap pactora_restore

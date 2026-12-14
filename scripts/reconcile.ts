@@ -12,6 +12,7 @@ import {
 } from "../server/db.js";
 import { audit, verifyDecisions, verifyFiles } from "../server/evidence.js";
 import { applicationKeys, fingerprint } from "../server/keys.js";
+import { type Original, authenticate } from "../server/originals.js";
 import { verifyPackage } from "./verify.js";
 
 const protectedColumns = [
@@ -54,6 +55,7 @@ export async function reconcile(target?: string) {
     }
     const totals = {
       documents: 0,
+      originals: 0,
       events: 0,
       decisions: 0,
       packages: 0,
@@ -129,6 +131,18 @@ export async function reconcile(target?: string) {
       }
     }
     await db.query("close agreements");
+    await db.query(
+      "declare source_files no scroll cursor for select * from originals",
+    );
+    for (;;) {
+      const original = await one<
+        Original & { doc: string; bytes: Buffer; authority: string }
+      >(db, "fetch next from source_files");
+      if (!original) break;
+      authenticate(original.doc, original);
+      totals.originals++;
+    }
+    await db.query("close source_files");
     if (
       await one(
         db,

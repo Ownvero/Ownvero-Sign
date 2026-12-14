@@ -1,3 +1,4 @@
+import { portfolio } from "./portfolio.js";
 import { approvalRoutes } from "./policies.js";
 import type { Express } from "express";
 import { z } from "zod";
@@ -8,6 +9,7 @@ import { create } from "./drafts.js";
 
 export function lifecycle(app: Express) {
   approvalRoutes(app);
+  portfolio(app);
   app.get(
     "/api/intake",
     member("read", (db, u) =>

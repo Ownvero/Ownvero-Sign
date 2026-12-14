@@ -1,6 +1,9 @@
 import type { Summary, Task, Terms } from "./model.js";
 
-type DocumentDate = Pick<Summary, "id" | "status" | "title" | "terms">;
+type DocumentDate = Pick<
+  Summary,
+  "id" | "status" | "title" | "terms" | "archived"
+>;
 export type CalendarEvent = {
   id: string;
   doc: string;
@@ -33,7 +36,7 @@ export function calendarEvents(documents: DocumentDate[], tasks: Task[]) {
   const events: CalendarEvent[] = [];
   const titles = new Map(documents.map((d) => [d.id, d.title]));
   for (const d of documents) {
-    if (d.status !== "Completed") continue;
+    if (d.status !== "Completed" || d.archived) continue;
     const base = { doc: d.id, title: d.title };
     const { effective, end } = d.terms;
     if (valid(effective))

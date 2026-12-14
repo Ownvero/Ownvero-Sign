@@ -1,3 +1,4 @@
+import { ChangeDraft } from "./portfolio";
 import { Verify } from "./verify";
 import { Intelligence } from "./intelligence";
 import { useEffect, useState } from "react";
@@ -424,6 +425,8 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
             ))}
             {completed && !archive && editable && (
               <>
+                {d.archived && <p>Archived · {date(d.archived)}</p>}
+                {!d.eraseAt && <ChangeDraft open={open} id={d.id} />}
                 <h2>Agreement terms</h2>
                 <TermsForm terms={terms} update={change} />
                 <Primary

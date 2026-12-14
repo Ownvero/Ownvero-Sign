@@ -61,6 +61,7 @@ type FocusItem = {
   hint: string;
 };
 type Item = {
+  archived?: string | null;
   id: string;
   status: Status;
   title: string;
@@ -122,6 +123,7 @@ export function priorities(
       notice = noticeStart(d.terms);
     if (
       d.status === "Completed" &&
+      !d.archived &&
       end &&
       end >= today &&
       (notice || end) <= soon

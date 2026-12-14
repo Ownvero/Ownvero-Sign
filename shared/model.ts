@@ -297,6 +297,7 @@ export type Status =
   | "Voided"
   | "Expired";
 export type Summary = {
+  archived?: string | null;
   eraseAt: string | null;
   id: string;
   title: string;

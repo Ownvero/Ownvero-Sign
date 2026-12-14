@@ -1,3 +1,4 @@
+import { Portfolio } from "./portfolio";
 import { Policies } from "./policies";
 import { Intake } from "./lifecycle";
 import { NextActions, Starter, Welcome } from "./start";
@@ -137,6 +138,7 @@ export function Workspace({
     [filter, apply] = useState("All statuses"),
     [found, list] = useState(documents),
     [showCalendar, setCalendar] = useState(false),
+    [archive, scope] = useState("All agreements"),
     [calendar, month] = useState("");
   const { error, busy, run } = useAction();
   useEffect(() => {
@@ -159,7 +161,9 @@ export function Workspace({
   const shown = (home ? documents : found)
     .filter((d) =>
       section === "Agreements"
-        ? d.status === "Completed"
+        ? d.status === "Completed" &&
+          (archive === "All agreements" ||
+            (archive === "Archived" ? !!d.archived : !d.archived))
         : section === "Approvals"
           ? ["In review", "Approved"].includes(d.status)
           : filter === "All statuses" || d.status === filter,
@@ -168,7 +172,7 @@ export function Workspace({
   const count = (s: string) => documents.filter((d) => d.status === s).length;
   const completed = documents.filter((d) => d.status === "Completed");
   const due = completed
-    .filter((d) => d.terms.end)
+    .filter((d) => d.terms.end && !d.archived)
     .map((d) => ({
       id: d.id,
       doc: d.id,
@@ -503,6 +507,14 @@ export function Workspace({
                 />
               )}
               {section === "Agreements" && (
+                <Select
+                  label="Repository"
+                  value={archive}
+                  onChange={scope}
+                  options={["All agreements", "Active", "Archived"]}
+                />
+              )}
+              {section === "Agreements" && (
                 <Input
                   label="Expiry month"
                   type="month"
@@ -562,6 +574,18 @@ export function Workspace({
             </section>
           )}
           {error}
+          {section === "Agreements" && editable && (
+            <Portfolio
+              docs={docs}
+              refresh={refresh}
+              key={JSON.stringify([
+                query,
+                archive,
+                calendar,
+                docs.map((d) => d.id),
+              ])}
+            />
+          )}
           <section className="table">
             {docs.length ? (
               <>
@@ -579,6 +603,7 @@ export function Workspace({
                       <FileText />
                       <section>
                         <b>{d.title}</b>
+                        {d.archived && <small>Archived</small>}
                         {d.waiting.length > 0 && (
                           <small>Waiting for {d.waiting.join(", ")}</small>
                         )}

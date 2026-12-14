@@ -90,3 +90,4 @@ create table if not exists workspace_reviews(
   receipt text not null, reviewed timestamptz not null default clock_timestamp(),
   primary key(doc, revision, policy)
 );
+alter table docs add column if not exists archived timestamptz;

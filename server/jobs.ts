@@ -173,7 +173,7 @@ async function sweep(db: DB) {
   }
   for (const d of await rows(
     db,
-    `select d.id,d.draft->>'title' as title,d.terms->>'end' as enddate,m.email from docs d join members m on m.id=d.owner where not m.suspended and d.status='Completed' and ($1::boolean or exists(select 1 from mailboxes b where b.org=d.org)) and nullif(d.terms->>'end','')::date between current_date and current_date+(d.terms->>'notice')::int and not exists(select 1 from jobs where dedup='renew'||d.id::text||(d.terms->>'end')) limit 25`,
+    `select d.id,d.draft->>'title' as title,d.terms->>'end' as enddate,m.email from docs d join members m on m.id=d.owner where not m.suspended and d.status='Completed' and d.archived is null and ($1::boolean or exists(select 1 from mailboxes b where b.org=d.org)) and nullif(d.terms->>'end','')::date between current_date and current_date+(d.terms->>'notice')::int and not exists(select 1 from jobs where dedup='renew'||d.id::text||(d.terms->>'end')) limit 25`,
     [smtp],
   )) {
     await enqueue(
@@ -224,6 +224,7 @@ async function authorised(
       `select 1 from docs d join members m on m.org=d.org
  where d.id=$1 and m.email=$2 and not m.suspended and
  (case when $3::text='Obligation due' then exists(select 1 from tasks t where t.doc=d.id and t.assigned=m.email and 'task'||t.id::text=$4 and not t.done)
+ when $3='Renewal window' then d.archived is null and m.id=d.owner and d.status='Completed' and 'renew'||d.id::text||(d.terms->>'end')=$4 and nullif(d.terms->>'end','')::date between current_date and current_date+(d.terms->>'notice')::int
  else m.id=d.owner end)`,
       [job.doc, job.email, job.kind, job.dedup],
     );

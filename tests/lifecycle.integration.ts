@@ -132,3 +132,63 @@ test("workspace approval binds reviewer, rule, revision, routing and reviewed PD
   await owner(path + "/send", {reviewed});
   assert.equal((await owner(path)).status, "In progress");
 });
+test("portfolio review rejects stale or cross-workspace changes. Changes leave signed bytes intact", async () => {
+  const a = await register(),
+    b = await register(),
+    { client: v } = await invite(a, "viewer");
+  const draft = draftSchema.parse({
+    title: "Maintenance",
+    body: "Support",
+    parties: [signer],
+    terms,
+  });
+  const reviewed = sha(await a("preview", draft));
+  const docs: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const { id } = await a("documents", { draft });
+    const path = "documents/" + id;
+    await a(path + "/route", { reviewed, revision: 1 });
+    const doc = await a(path);
+    await browser()("recipient/act", {
+      token: doc.links[0].url.split("/").at(-1),
+      consent,
+      digest: doc.digest,
+      mark: "Alex Cole",
+      answers: {},
+    });
+    docs.push(id);
+  }
+  const path = "documents/" + docs[0],
+    pdf = await a(path + "/file/final");
+  const change = { docs, operation: "notice", notice: 45 };
+  await v("portfolio", change, 403);
+  await b("portfolio", change, 404);
+  const plan = await a("portfolio", change);
+  assert.equal(plan.rows.length, 2);
+  await a(path + "/terms", { ...terms, notice: 15 });
+  await a("portfolio", { ...change, reviewed: plan.digest }, 409);
+  assert.equal((await a("documents/" + docs[1])).terms.notice, 30);
+  const { digest } = await a("portfolio", change);
+  await a("portfolio", { ...change, notice: 99, reviewed: digest }, 409);
+  await a("portfolio", { ...change, reviewed: digest });
+  await a("portfolio", { ...change, reviewed: digest }, 409);
+  for (const id of docs)
+    assert.equal((await a("documents/" + id)).terms.notice, 45);
+  const arch = { docs, operation: "archive" };
+  await a("portfolio", {
+    ...arch,
+    reviewed: (await a("portfolio", arch)).digest,
+  });
+  assert.ok((await a(path)).archived);
+  const linked = await a(path + "/change", {
+    kind: "Extension",
+    effective: "2030-01-31",
+    text: "Extend by twelve months.",
+    key: randomUUID(),
+  });
+  const child = await a("documents/" + linked.id);
+  assert.equal(child.parent, docs[0]);
+  assert.equal(child.status, "Draft");
+  assert.ok(child.draft.body.includes(sha(pdf)));
+  assert.deepEqual(await a(path + "/file/final"), pdf);
+});

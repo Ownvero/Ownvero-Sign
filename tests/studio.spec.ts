@@ -57,10 +57,18 @@ test("edit blocks directly, name a revision, change the document theme and use k
   await expect(
     page.getByRole("heading", { name: "Reports", exact: true }),
   ).toBeVisible();
+  await page.screenshot({
+    path: "output/playwright/reports.png",
+    animations: "disabled",
+  });
   for (const area of ["Calendar", "Integrations", "Intelligence"]) {
     await page.getByRole("link", { name: area, exact: true }).click();
     await expect(
       page.getByRole("heading", { name: area, exact: true }),
     ).toBeVisible();
+    await page.screenshot({
+      path: "output/playwright/" + area.toLowerCase() + ".png",
+      animations: "disabled",
+    });
   }
 });

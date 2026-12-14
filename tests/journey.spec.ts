@@ -473,6 +473,7 @@ test("guided preparation connects the brief, recipient and price to an editable 
   });
   expect(result.ok()).toBeTruthy();
   await page.goto("/");
+  const started = Date.now();
   await page.getByRole("button", { name: "Guide me through it" }).click();
   await page.getByLabel("Signer’s name").fill("Jamie Reed");
   await page.getByLabel("Signer’s email").fill("jamie@example.org");
@@ -501,6 +502,17 @@ test("guided preparation connects the brief, recipient and price to an editable 
   await page.getByRole("button", { name: /Review · Recipients/ }).click();
   await expect(page.getByLabel("Recipient email")).toHaveValue(
     "jamie@example.org",
+  );
+  await page
+    .getByRole("button", { name: "Send for signature", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Lock and create links" }).click();
+  await expect(
+    page.getByRole("link", { name: "Open personal link" }),
+  ).toBeVisible();
+  console.log(
+    "Guided draft to manual signing link (automated ms)",
+    Date.now() - started,
   );
 });
 

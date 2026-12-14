@@ -15,7 +15,7 @@ export function Finder({
   const [query, search] = useState(""),
     [found, list] = useState<Summary[]>([]),
     [status, note] = useState("");
-  const field = useRef<HTMLElement>(null);
+  const field = useRef<HTMLFieldSetElement>(null);
   const term = query.trim().toLowerCase();
   useEffect(() => {
     field.current?.querySelector("input")?.focus();
@@ -31,8 +31,8 @@ export function Finder({
     note("Searching…");
     const timer = setTimeout(async () => {
       try {
-        const result = await api<Dashboard>(
-          "workspace?q=" + encodeURIComponent(term),
+        const result = await api<Pick<Dashboard, "documents">>(
+          "v1/documents?limit=12&q=" + encodeURIComponent(term),
         );
         if (current) {
           list(result.documents);
@@ -60,7 +60,8 @@ export function Finder({
   }
   return (
     <Dialog title="Find documents or go to" close={close}>
-      <section
+      <fieldset
+        aria-label="Workspace search and results"
         ref={field}
         onKeyDown={(e) => {
           if (!["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) return;
@@ -124,7 +125,7 @@ export function Finder({
               ? "No results. Try another search."
               : "")}
         </p>
-      </section>
+      </fieldset>
     </Dialog>
   );
 }

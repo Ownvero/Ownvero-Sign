@@ -427,6 +427,14 @@ test(
           await send(path + "/route", { revision: 1, reviewed });
           const doc = await send(path);
           assert.equal(doc.status, "Scheduled");
+          assert.equal(
+            (await send("v1/" + path + "/status")).status,
+            "Scheduled",
+          );
+          assert.equal(
+            (await send("v1/documents?status=Scheduled")).documents[0].id,
+            id,
+          );
           assert.deepEqual(doc.links, []);
           assert.deepEqual(doc.deliveries, []);
           assert.equal(

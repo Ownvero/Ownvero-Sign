@@ -15,6 +15,7 @@ export async function verifiedStatus(db: DB, user: User, req: Request) {
       "In review",
       "Approved",
       "In progress",
+      "Scheduled",
       "Completed",
       "Declined",
       "Voided",

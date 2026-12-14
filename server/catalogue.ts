@@ -10,6 +10,7 @@ const filters = z.strictObject({
       "In review",
       "Approved",
       "In progress",
+      "Scheduled",
       "Completed",
       "Declined",
       "Voided",

@@ -142,14 +142,11 @@ export function localParser(input: Buffer, kind: Kind, sidecar = false) {
     linux && !sidecar
       ? linuxParser(file, kind)
       : {
-          command: sidecar ? "/usr/bin/prlimit" : process.execPath,
+          // The networkless Compose service receives kernel limits at container startup.
+          command: process.execPath,
           args: [
             ...(sidecar
-              ? [
-                  ...resourceLimits(kind === "pdf"),
-                  process.execPath,
-                  kind === "pdf" ? "--disable-wasm-trap-handler" : "--jitless",
-                ]
+              ? [kind === "pdf" ? "--disable-wasm-trap-handler" : "--jitless"]
               : []),
             "--max-old-space-size=" + (kind === "pdf" ? 128 : 64),
             "--permission",

@@ -6,6 +6,7 @@ const status = z.enum([
   "In review",
   "Approved",
   "In progress",
+  "Scheduled",
   "Completed",
   "Declined",
   "Voided",

@@ -19,7 +19,7 @@ function Cell({
   const input = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = input.current;
-    if (!el) return;
+    if (!el || el.value !== value) return;
     const resize = () => {
       el.style.height = "auto";
       el.style.height = el.scrollHeight + "px";
@@ -127,7 +127,8 @@ export function Visual({
         ).map(([title, Icon, prefix]) => (
           <button
             key={title}
-            type="button" className="icon"
+            type="button"
+            className="icon"
             title={title}
             disabled={complex(rows[current])}
             onClick={() => format(prefix)}
@@ -138,7 +139,12 @@ export function Visual({
         <button type="button" className="text" onClick={() => add(current)}>
           <Plus /> Add paragraph
         </button>
-        <button type="button" className="icon" title="Remove block" onClick={remove}>
+        <button
+          type="button"
+          className="icon"
+          title="Remove block"
+          onClick={remove}
+        >
           <Trash2 />
         </button>
       </section>

@@ -433,8 +433,7 @@ async function recipient(
     );
     return { ok: true };
   }
-  let factor: string | boolean = true;
-  if (
+  const incorrectCode =
     (r.code &&
       !equal(
         r.code,
@@ -443,10 +442,12 @@ async function recipient(
     (otp &&
       (!r.otp ||
         r.valid <= new Date() ||
-        !equal(r.otp, mac(nonce + String(body.otp || ""))))) ||
-    (memberFactor &&
-      !(factor = await authenticateMember(db, d, p, nonce, action, body)))
-  ) {
+        !equal(r.otp, mac(nonce + String(body.otp || "")))));
+  const factor =
+    !incorrectCode &&
+    (!memberFactor ||
+      (await authenticateMember(db, d, p, nonce, action, body)));
+  if (!factor) {
     await db.query("update decisions set attempts=attempts+1 where nonce=$1", [
       nonce,
     ]);

@@ -575,7 +575,7 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                 </label>
                 {retained && <p role="status">{retained}</p>}
                 <ImageDescriptions draft={d} change={change} />
-                <Originals id={doc.id} updated={importCount} />
+                <Originals key={doc.id + ":" + importCount} id={doc.id} />
                 <Negotiation
                   id={doc.id}
                   revision={revision.current}

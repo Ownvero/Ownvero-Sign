@@ -99,13 +99,7 @@ export async function importFiles(
   return { patch: held.length === files.length ? undefined : patch, held };
 }
 
-export function Originals({
-  id,
-  updated = 0,
-}: {
-  id: string;
-  updated?: number;
-}) {
+export function Originals({ id }: { id: string }) {
   const [files, setFiles] = useState<Original[]>([]);
   const [problem, warn] = useState("");
   const { run, busy, error } = useAction();
@@ -124,7 +118,7 @@ export function Originals({
     return () => {
       active = false;
     };
-  }, [id, updated]);
+  }, [id]);
   if (problem)
     return (
       <p role="alert" className="error">

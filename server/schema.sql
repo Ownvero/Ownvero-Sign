@@ -49,3 +49,5 @@ create table if not exists contract_requests(
   check (doc is null or reason is null)
 );
 create index if not exists intake_workspace on contract_requests(org, created desc);
+alter table forms add column if not exists reviewed text;
+alter table forms add column if not exists binding text;

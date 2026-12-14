@@ -3,7 +3,7 @@ import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { app } from "../server/app.js";
-import { pool, init } from "../server/db.js";
+import { pool, init, sha } from "../server/db.js";
 
 const server = createServer(app);
 export let url = "";
@@ -65,3 +65,9 @@ export const register = async () => {
   });
   return call;
 };
+
+// Compute this on the requesting side from the exact PDF returned over HTTP.
+export async function reviewed(call: ReturnType<typeof browser>, path: string) {
+  const { draft } = await call(path);
+  return sha(await call("preview", draft));
+}

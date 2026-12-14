@@ -1,22 +1,96 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { VStack } from "@astryxdesign/core/Stack";
-import { api, go, Primary, Brand, useAction, Input } from "./ui";
+import {
+  api,
+  go,
+  Primary,
+  Brand,
+  useAction,
+  Input,
+  request,
+  Dialog,
+} from "./ui";
+import { Pages } from "./pages";
+import { sha256 } from "./download";
+
+type Preview = { file: Blob; digest: string };
+async function preview(path: string, body: unknown) {
+  const file = await (await request(path, body)).blob();
+  return { file, digest: await sha256(await file.arrayBuffer()) };
+}
+
+function CheckCopy({
+  copy,
+  title,
+  confirm,
+  label,
+  busy,
+  close,
+  children,
+}: {
+  copy: Preview;
+  title: string;
+  confirm: () => void;
+  label: string;
+  busy: boolean;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const [count, ready] = useState(0);
+  return (
+    <Dialog title={title} close={close}>
+      <section className="send-check">
+        <section className="proof-sheet">
+          <section className="sheets">
+            <Pages file={copy.file} ready={ready} />
+          </section>
+        </section>
+        <VStack gap={3}>
+          {children}
+          <details>
+            <summary>PDF fingerprint</summary>
+            <code>{copy.digest}</code>
+          </details>
+          <Primary
+            label={label}
+            busy={busy}
+            disabled={!count || busy}
+            action={confirm}
+          />
+          <button
+            className="secondary"
+            type="button"
+            onClick={close}
+            disabled={busy}
+          >
+            Back
+          </button>
+        </VStack>
+      </section>
+    </Dialog>
+  );
+}
+
 export function StartForm({ token }: { token: string }) {
   const [key] = useState(() => crypto.randomUUID()),
+    [review, show] = useState<{
+      copy: Preview;
+      details: Record<string, FormDataEntryValue>;
+    }>(),
     { busy, error, run } = useAction();
   return (
     <article className="gate">
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const data = Object.fromEntries(new FormData(e.currentTarget));
+          const details = Object.fromEntries(new FormData(e.currentTarget));
           void run(async () => {
-            const { url } = await api<{ url: string }>("public/start", {
+            const copy = await preview("public/preview", {
               token,
               key,
-              ...data,
+              ...details,
             });
-            location.replace(url);
+            show({ copy, details });
           });
         }}
       >
@@ -24,18 +98,51 @@ export function StartForm({ token }: { token: string }) {
           <Brand />
           <h1>Request your copy</h1>
           <p>
-            Enter your details to open a personal copy for review. You can
-            decline after reading.
+            Check your details and the personalised PDF before opening a signing
+            request.
           </p>
           <Input label="Full name" name="name" maxLength={90} required />
           <Input label="Email" type="email" name="email" required />
-          {error}
+          {!review && error}
           <Primary busy={busy} label="Continue to review" submit />
         </VStack>
       </form>
+      {review && (
+        <CheckCopy
+          title="Review your copy"
+          copy={review.copy}
+          label="Start signing request"
+          busy={busy}
+          close={() => show(undefined)}
+          confirm={() =>
+            void run(async () => {
+              const { url } = await api<{ url: string }>("public/start", {
+                token,
+                key,
+                ...review.details,
+                reviewed: review.copy.digest,
+              });
+              location.replace(url);
+            })
+          }
+        >
+          <h2>{String(review.details.name)}</h2>
+          <p>{String(review.details.email)}</p>
+          <p>Starting a request records your details. You can still decline.</p>
+          {error}
+        </CheckCopy>
+      )}
     </article>
   );
 }
+
+type Person = { name: string; email: string };
+type Review = {
+  copy: Preview;
+  revision: number;
+  recipients: Person[];
+  hashes: string[];
+};
 export function Distribution({
   id,
   save,
@@ -50,21 +157,76 @@ export function Distribution({
   const { busy, error, run } = useAction(),
     [text, change] = useState(""),
     [key, set] = useState(() => crypto.randomUUID()),
+    [review, show] = useState<Review>(),
     [url, share] = useState(existing);
   const path = "documents/" + id + "/";
-  const recipients = text
-    .trim()
-    .split("\n")
-    .filter(Boolean)
-    .map((row) => {
-      const [name, email] = row.split(",");
-      return { name: name.trim(), email: email?.trim() };
+  function begin(batch: boolean) {
+    void run(async () => {
+      const recipients = batch
+        ? text
+            .trim()
+            .split("\n")
+            .filter((row) => row.trim())
+            .map((row) => {
+              const [name, email, ...extra] = row.split(",");
+              if (!name.trim() || !email?.trim() || extra.length)
+                throw Error(
+                  "Use one name and email per line, separated by a comma.",
+                );
+              return { name: name.trim(), email: email.trim().toLowerCase() };
+            })
+        : [];
+      if (
+        recipients.length > 20 ||
+        new Set(recipients.map((p) => p.email)).size !== recipients.length
+      )
+        throw Error("Use up to 20 different email addresses.");
+      const revision = await save();
+      const copy = await preview(path + "distribution-preview", {
+        revision,
+        person: recipients[0],
+      });
+      show({ copy, revision, recipients, hashes: [] });
     });
+  }
+  const person = review?.recipients[review.hashes.length];
+  const more = review && review.hashes.length + 1 < review.recipients.length;
+  function accept() {
+    if (!review) return;
+    const { copy, recipients, revision } = review;
+    void run(async () => {
+      if (!recipients.length) {
+        const { token } = await api<{ token: string }>(path + "form", {
+          revision,
+          reviewed: copy.digest,
+        });
+        share(location.origin + "/#/form/" + token);
+      } else {
+        const hashes = [...review.hashes, copy.digest];
+        if (more) {
+          const next = await preview(path + "distribution-preview", {
+            revision,
+            person: recipients[hashes.length],
+          });
+          show({ ...review, copy: next, hashes });
+          return;
+        }
+        await api(path + "batch", {
+          revision,
+          key,
+          recipients,
+          reviewed: hashes,
+        });
+        go("Documents");
+      }
+      show(undefined);
+    });
+  }
   return (
     <details>
       <summary>Bulk sending and reusable forms</summary>
       <VStack gap={3}>
-        {error}
+        {!review && error}
         {enabled ? (
           <>
             <p>
@@ -76,6 +238,7 @@ export function Distribution({
               One name and email per line, up to 20
               <textarea
                 value={text}
+                disabled={busy}
                 rows={4}
                 placeholder="Alex Cole, alex@example.org"
                 onChange={(e) => {
@@ -88,18 +251,9 @@ export function Distribution({
               type="button"
               className="secondary"
               disabled={!text.trim() || busy}
-              onClick={() => {
-                if (
-                  confirm("Send " + recipients.length + " individual requests?")
-                )
-                  void run(async () => {
-                    const revision = await save();
-                    await api(path + "batch", { revision, key, recipients });
-                    go("Documents");
-                  });
-              }}
+              onClick={() => begin(true)}
             >
-              Send individual requests
+              Review individual requests
             </button>
             <p>
               Anyone with the form link can request a personal copy of this
@@ -110,23 +264,9 @@ export function Distribution({
               type="button"
               className="secondary"
               disabled={busy}
-              onClick={() => {
-                if (
-                  confirm(
-                    "Publish this version and replace any previous form link?",
-                  )
-                )
-                  void run(async () => {
-                    const revision = await save();
-                    const { token } = await api<{ token: string }>(
-                      path + "form",
-                      { revision },
-                    );
-                    share(location.origin + "/#/form/" + token);
-                  });
-              }}
+              onClick={() => begin(false)}
             >
-              Publish form
+              Review reusable form
             </button>
           </>
         ) : (
@@ -134,6 +274,48 @@ export function Distribution({
             Choose one signer and clear the individual access code to enable
             these options.
           </p>
+        )}
+        {review && (
+          <CheckCopy
+            key={review.hashes.length}
+            copy={review.copy}
+            busy={busy}
+            close={() => show(undefined)}
+            confirm={accept}
+            title={
+              person
+                ? "Review copy " +
+                  (review.hashes.length + 1) +
+                  " of " +
+                  review.recipients.length
+                : "Review public form"
+            }
+            label={
+              person
+                ? more
+                  ? "Accept and review next"
+                  : "Send all reviewed requests"
+                : "Publish form"
+            }
+          >
+            {person ? (
+              <>
+                <h2>{person.name}</h2>
+                <p>{person.email}</p>
+                <p>
+                  Check this person’s exact PDF. All copies will be issued
+                  together.
+                </p>
+              </>
+            ) : (
+              <p>
+                “Recipient” represents the name each visitor supplies.
+                Publishing allows that substitution, replaces the previous link
+                and makes the contents public to anyone with the new link.
+              </p>
+            )}
+            {error}
+          </CheckCopy>
         )}
         {url && (
           <>

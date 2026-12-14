@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
-import { browser, register, url } from "./http.js";
+import { browser, register, reviewed, url } from "./http.js";
 import { pool, random, sha } from "../server/db.js";
 import { draftSchema, consent } from "../shared/model.js";
 test("isolate organisations and reject stale autosaves or anonymous reads", async () => {
@@ -39,7 +39,10 @@ test("freeze, approve, send, sign concurrently, reject replay and renew without 
     path = "documents/" + id;
   await sender(path + "/route", { revision: 1, reviewed: "0".repeat(64) }, 409);
   assert.equal((await sender(path)).status, "Draft");
-  await sender(path + "/route", { revision: 1 });
+  await sender(path + "/route", {
+    revision: 1,
+    reviewed: await reviewed(sender, path),
+  });
   const doc = await sender(path);
   assert.equal(doc.status, "In review");
   assert.equal(doc.links.length, 1);
@@ -58,7 +61,11 @@ test("freeze, approve, send, sign concurrently, reject replay and renew without 
   await visitor("recipient/act", { ...accept, consent: "" }, 400);
   await visitor("recipient/act", accept);
   await visitor("recipient/act", accept, 410);
-  await sender(path + "/send", {});
+  await sender(path + "/send", {}, 400);
+  await sender(path + "/send", { reviewed: "0".repeat(64) }, 409);
+  await sender(path + "/send", {
+    reviewed: sha(await sender(path + "/file/source")),
+  });
   const sent = await sender(path);
   assert.equal(sent.links.length, 2);
   const actions = sent.links.map((l: { url: string; index: number }) => ({
@@ -124,7 +131,11 @@ test("workspace invitations, restricted viewers, access codes, rotation, decline
   const { id } = await owner("documents", { draft });
   const path = "documents/" + id;
   await viewer(path + "/route", { revision: 1 }, 403);
-  await owner(path + "/route", { revision: 1, codes: ["219583"] });
+  await owner(path + "/route", {
+    revision: 1,
+    reviewed: await reviewed(owner, path),
+    codes: ["219583"],
+  });
   assert.equal((await viewer(path)).links.length, 0);
   const token = fromLink((await owner(path)).links[0].url);
   await guest("recipient/open", { token, code: "notcorrect" }, 403);
@@ -149,7 +160,7 @@ test("bulk signing creates distinct envelopes exactly once and supports a revoca
       parties: [party("lee")],
     });
   const { id } = await a("documents", { draft });
-  const batch = {
+  const input = {
     key: randomUUID(),
     revision: 1,
     recipients: [party("jamie"), party("taylor")].map(({ name, email }) => ({
@@ -158,6 +169,14 @@ test("bulk signing creates distinct envelopes exactly once and supports a revoca
     })),
   };
   const path = "documents/" + id;
+  const batch = {
+    ...input,
+    reviewed: await Promise.all(
+      input.recipients.map(async (person) =>
+        sha(await a(path + "/distribution-preview", { revision: 1, person })),
+      ),
+    ),
+  };
   const { ids } = await a(path + "/batch", batch);
   assert.equal(new Set(ids).size, 2);
   assert.deepEqual((await a(path + "/batch", batch)).ids, ids);
@@ -178,12 +197,19 @@ test("bulk signing creates distinct envelopes exactly once and supports a revoca
     409,
   );
   assert.equal((await a("workspace")).documents.length, 3);
-  const { token } = await a(path + "/form", { revision: 1 });
-  const r = await browser()("public/start", {
+  const { token } = await a(path + "/form", {
+    revision: 1,
+    reviewed: sha(await a(path + "/distribution-preview", { revision: 1 })),
+  });
+  const details = {
     token,
     email: "alex@example.org",
     name: "Alex",
     key: randomUUID(),
+  };
+  const r = await browser()("public/start", {
+    ...details,
+    reviewed: sha(await browser()("public/preview", details)),
   });
   assert.equal(
     (await browser()("recipient/open", { token: fromLink(r.url) })).name,
@@ -206,7 +232,10 @@ test("an altered previous signature prevents completion", async () => {
   });
   const { id } = await send("documents", { draft }),
     path = "documents/" + id;
-  await send(path + "/route", { revision: 1 });
+  await send(path + "/route", {
+    revision: 1,
+    reviewed: await reviewed(send, path),
+  });
   const { links, digest } = await send(path);
   const input = { digest, consent, answers: {}, mark: "Sam" };
   await signer("recipient/act", { ...input, token: fromLink(links[0].url) });
@@ -280,7 +309,10 @@ test("read-only keys cannot send, service key writes are idempotent, expired lin
     (await api(path + "/route", write.key, { revision: 1 })).status,
     403,
   );
-  await send(path + "/route", { revision: 1 });
+  await send(path + "/route", {
+    revision: 1,
+    reviewed: await reviewed(send, path),
+  });
   assert.deepEqual((await (await api(path, read.key)).json()).links, []);
   const token = fromLink((await send(path)).links[0].url);
   await pool.query(
@@ -304,7 +336,10 @@ test("a delegate gets a fresh request only with all required approvals and origi
   });
   const { id } = await sender("documents", { draft }),
     path = "documents/" + id;
-  await sender(path + "/route", { revision: 1 });
+  await sender(path + "/route", {
+    revision: 1,
+    reviewed: await reviewed(sender, path),
+  });
   const r = await sender(path);
   const input = {
     name: "Ellis",
@@ -336,7 +371,10 @@ test("offline verifier checks the expected key, certificate, source and complete
     draft: { title: "Evidence", body: "Reviewed", parties: [party("kai")] },
   });
   const path = "documents/" + id;
-  await sender(path + "/route", { revision: 1 });
+  await sender(path + "/route", {
+    revision: 1,
+    reviewed: await reviewed(sender, path),
+  });
   const doc = await sender(path);
   await browser()("recipient/act", {
     digest: doc.digest,
@@ -411,7 +449,10 @@ test("field values must belong to the active recipient, attachments are recovera
   };
   const { id } = await sender("documents", { draft }),
     path = "documents/" + id;
-  await sender(path + "/route", { revision: 1 });
+  await sender(path + "/route", {
+    revision: 1,
+    reviewed: await reviewed(sender, path),
+  });
   const record = await sender(path);
   const token = fromLink(record.links[0].url);
   const accept = { token, mark: "Kia", consent, digest: record.digest };
@@ -480,7 +521,10 @@ test("signed webhook retries reach a durable inbox once, even when acknowledgeme
     receipts.push(result.received);
     return new Response(null, { status: result.received ? 503 : 204 });
   };
-  await sender("documents/" + id + "/route", { revision: 1 });
+  await sender("documents/" + id + "/route", {
+    revision: 1,
+    reviewed: await reviewed(sender, "documents/" + id),
+  });
   await tick();
   await pool.query("update jobs set available=now() where doc=$1", [id]);
   await tick();

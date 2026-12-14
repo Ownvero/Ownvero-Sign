@@ -78,14 +78,21 @@ async function send(db: DB, d: Doc, actor: string) {
   await activate(db, d);
   await webhook(db, d.id, "sent");
 }
+export const reviewedHash = z
+  .string()
+  .regex(/^[a-f0-9]{64}$/, "Review the PDF before sending");
+export function confirmReview(reviewed: string, digest: string) {
+  check(
+    digest === reviewed,
+    "The document no longer matches the preview. Reopen it and review again.",
+    409,
+  );
+}
 export async function route(db: DB, d: Doc, actor: string, body: unknown) {
   const { revision, codes, reviewed } = z
     .object({
       revision: z.int(),
-      reviewed: z
-        .string()
-        .regex(/^[a-f0-9]{64}$/)
-        .optional(),
+      reviewed: reviewedHash,
       codes: z.array(z.string().max(64)).default([]),
     })
     .parse(body);
@@ -97,14 +104,9 @@ export async function route(db: DB, d: Doc, actor: string, body: unknown) {
   await db.query("delete from forms where doc=$1", [d.id]);
   const { bytes, pages } = await render(compile(d.draft));
   validateReady(d.draft, pages, await mailAvailable(db, d.org), codes);
-  if (reviewed)
-    check(
-      sha(bytes) === reviewed,
-      "The document no longer matches the preview. Reopen it and review again.",
-      409,
-    );
-  const digest = sha(bytes),
-    binding = commitment(d.id, digest, d.draft),
+  const digest = sha(bytes);
+  confirmReview(reviewed, digest);
+  const binding = commitment(d.id, digest, d.draft),
     review = d.draft.parties.some((p) => p.role === "approver");
   for (const [i, p] of d.draft.parties.entries()) {
     validateText(p.name);
@@ -600,6 +602,7 @@ export function workflow(app: Express) {
           409,
         );
         verifyFiles(d);
+        confirmReview(reviewedHash.parse(req.body.reviewed), d.digest);
         await verifyDecisions(db, d, await decisions(db, id));
         await send(db, d, u.email);
       } else if (action === "void") {

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 test("owner creates, requests approval and sends, separate browsers review and sign, owner renews", async ({
   page,
@@ -398,7 +398,17 @@ test("an independent account signs by link without sender access, and suspended 
     },
   });
   const path = "documents/" + id;
-  await post(page, path + "/route", { revision: 1 });
+  const preview = await page.request.post("/api/preview", {
+    headers,
+    data: (await (await page.request.get("/api/" + path)).json()).draft,
+  });
+  expect(preview.status()).toBe(200);
+  await post(page, path + "/route", {
+    revision: 1,
+    reviewed: createHash("sha256")
+      .update(await preview.body())
+      .digest("hex"),
+  });
   expect((await other.request.get("/api/" + path)).status()).toBe(404);
   const { links } = await (await page.request.get("/api/" + path)).json();
   await other.goto(links[0].url);

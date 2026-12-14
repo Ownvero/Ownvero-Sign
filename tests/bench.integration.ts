@@ -16,7 +16,7 @@ test(
       SMTP_URL: "",
       SEAL_PATH: "",
     });
-    const { init, pool } = await import("../server/db.js");
+    const { init, pool, sha } = await import("../server/db.js");
     process.env.ALLOW_MULTIPLE_WORKSPACES = "true";
     await init();
     const { app } = await import("../server/app.js");
@@ -43,7 +43,8 @@ test(
       });
       assert.equal(res.status, 200, path);
       cookie = res.headers.get("set-cookie")?.split(";")[0] ?? cookie;
-      if (path === "preview") return (await res.arrayBuffer()).byteLength;
+      if (res.headers.get("content-type")?.includes("application/pdf"))
+        return sha(Buffer.from(await res.arrayBuffer()));
       return res.json();
     }
     await api("setup", {
@@ -104,23 +105,36 @@ test(
       parties: parties.slice(0, 1),
     };
     const { id } = await api("documents", { draft: baseDraft });
+    const recipients = Array.from({ length: 10 }, (_, i) => ({
+      name: "Test " + i,
+      email: "member" + i + "@example.org",
+    }));
+    const reviewed: string[] = [];
+    for (const person of recipients)
+      reviewed.push(
+        await api("documents/" + id + "/distribution-preview", {
+          revision: 1,
+          person,
+        }),
+      );
     await measure("batch 10", 1, async () =>
       assert.equal(
         (
           await api("documents/" + id + "/batch", {
             key: randomUUID(),
             revision: 1,
-            recipients: Array.from({ length: 10 }, (_, i) => ({
-              name: "Test " + i,
-              email: "member" + i + "@example.org",
-            })),
+            recipients,
+            reviewed,
           })
         ).ids.length,
         10,
       ),
     );
     const path = "documents/" + (await api("documents", { draft })).id;
-    await api(path + "/route", { revision: 1 });
+    await api(path + "/route", {
+      revision: 1,
+      reviewed: await api("preview", draft),
+    });
     const doc = await api(path);
     await measure("8 concurrent signatures including finalisation", 1, () =>
       Promise.all(

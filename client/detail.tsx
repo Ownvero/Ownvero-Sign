@@ -25,6 +25,7 @@ import {
 } from "./ui";
 import { Timeline } from "./workspace";
 import { Pages } from "./pages";
+import { sha256 } from "./download";
 export function TermsForm({
   terms,
   update,
@@ -90,6 +91,7 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
   const { busy, run, error } = useAction(),
     [terms, change] = useState(d.terms),
     [blob, pdf] = useState<Blob | null>(null),
+    [pages, ready] = useState(0),
     [notice, message] = useState(""),
     [text, set] = useState("");
   const act = (action: string, values = {}) =>
@@ -142,7 +144,11 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
       {notice && <output>{notice}</output>}
       <section className="record">
         <article className="sheets">
-          {d.digest ? <Pages file={blob} /> : <pre>{d.draft.body}</pre>}
+          {d.digest ? (
+            <Pages file={blob} ready={ready} />
+          ) : (
+            <pre>{d.draft.body}</pre>
+          )}
         </article>
         <aside>
           <VStack gap={4}>
@@ -175,7 +181,16 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
               <Primary
                 label="Send for signature"
                 busy={busy}
-                action={() => act("send")}
+                disabled={!blob || !pages}
+                action={() =>
+                  void run(async () => {
+                    if (!blob) return;
+                    await api(path + "send", {
+                      reviewed: await sha256(await blob.arrayBuffer()),
+                    });
+                    await refresh();
+                  })
+                }
                 icon={<Send />}
               />
             )}

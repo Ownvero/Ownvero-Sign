@@ -36,7 +36,17 @@ Draft defaults include a 30-day lifetime on routing, no reminder, GBP and no fie
 
 GET /api/bootstrap returns a setup boolean. GET /api/security requires a signed-in member and returns session identifiers, a recovery-code count and role-specific access metadata. Session management uses POST /api/settings/end-session. Only owners can use withdraw and drop-key under the same settings path. All three accept an id from the corresponding list. Identifiers convey no authentication authority.
 
-The studio posts an optional reviewed SHA-256 to the route action. A mismatch returns 409 with the draft intact. This protects the reviewed PDF in that journey. Batch and form creation have separate authority and validation.
+Every new signing request requires a client-computed SHA-256 of the PDF presented for review. Use lowercase hexadecimal in `reviewed`. Missing or malformed input returns 400. A different digest returns 409 with no partial issuance. The digest establishes byte equality, not proof that anyone read the document. These writes require an interactive editing session. Service keys remain unable to send.
+
+| Action under /api | Required review |
+|---|---|
+| POST documents/{id}/route | Hash the PDF returned by POST preview with the exact saved draft. Send revision, reviewed and optional codes. |
+| POST documents/{id}/send | After approval, hash GET documents/{id}/file/source. Send reviewed. |
+| POST documents/{id}/batch | POST documents/{id}/distribution-preview with revision and person (name and email) for each intended recipient. Send revision, a fresh UUID key, recipients and an ordered array of reviewed hashes. Reuse the same key only to retry an identical batch. |
+| POST documents/{id}/form | POST documents/{id}/distribution-preview with revision and no person. Review the public sample and authorise the visitor’s name to fill `{{client}}`. Send revision and reviewed. A keyed commitment covers the saved revision, publication nonce, draft and sample hash. |
+| POST public/start | POST public/preview with token, UUID key, name and email. Review that personalised PDF. Repeat those inputs plus reviewed. The recipient’s copy is re-rendered and checked in the same transaction as issuance. |
+
+**Upgrade**. Reusable forms published before this check lack a publication commitment. Before upgrading, identify these forms and arrange for an editor to review, republish and redistribute each link. They fail closed. Individually issued requests are separate. A public form exposes the personalised preview to anyone with the form link before any email challenge. Use it only for material intended to be public.
 
 When POST /api/recipient/act completes the agreement, the response includes a download ticket and fingerprint. POST /api/recipient/copy with the ticket in the JSON body redeems it exactly once for the final PDF. The server keeps a digest of this random credential and checks the ten-minute deadline on redemption. Spent and expired tickets return 410. Never add tickets to URLs, browser storage or logs. The reviewer and earlier signers receive no ticket. Delivery by email relies on the configured mail service.
 

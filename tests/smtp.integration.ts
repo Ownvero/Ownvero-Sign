@@ -42,7 +42,7 @@ test(
       SEAL_PATH: "",
     });
     const { app } = await import("../server/app.js");
-    const { init, pool } = await import("../server/db.js");
+    const { init, pool, sha } = await import("../server/db.js");
     const { tick } = await import("../server/jobs.js");
     process.env.ALLOW_MULTIPLE_WORKSPACES = "true";
     await init();
@@ -69,6 +69,7 @@ test(
       });
       cookie = res.headers.get("set-cookie")?.split(";")[0] ?? cookie;
       assert.equal(res.status, status, path);
+      if (path === "preview") return sha(Buffer.from(await res.arrayBuffer()));
       return res.json();
     };
     await send("setup", {
@@ -94,7 +95,10 @@ test(
       },
     });
     const path = "documents/" + id;
-    await send(path + "/route", { revision: 1 });
+    await send(path + "/route", {
+      revision: 1,
+      reviewed: await send("preview", (await send(path)).draft),
+    });
     await tick();
     const d = await send(path);
     assert.equal(d.deliveries[0].state, "Retry");
@@ -164,7 +168,10 @@ test(
       },
     });
     const request = "documents/" + duplicate.id;
-    await send(request + "/route", { revision: 1 });
+    await send(request + "/route", {
+      revision: 1,
+      reviewed: await send("preview", (await send(request)).draft),
+    });
     const link = (await send(request)).links[0].url.split("/").at(-1);
     await send("recipient/otp", { token: link });
     await send(request + "/resend", {});

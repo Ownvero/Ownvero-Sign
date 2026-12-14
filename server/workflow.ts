@@ -220,7 +220,7 @@ export async function releaseDue(db: DB) {
       );
       check(await mailAvailable(db, d.org));
       await checkPolicy(db, d.org, d.draft);
-      await enforceApprovalPolicy(db,d,d.digest);
+      await enforceApprovalPolicy(db, d, d.digest);
     } catch (error) {
       if (!(error instanceof Problem)) throw error;
       await db.query(

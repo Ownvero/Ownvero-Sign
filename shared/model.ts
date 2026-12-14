@@ -118,7 +118,7 @@ export const assuranceLabels: Record<Assurance, string> = {
 export const draftSchema = z
   .strictObject({
     assurance: z.enum(assurances).optional(),
-    deliverAt:z.iso.datetime().optional(),
+    deliverAt: z.iso.datetime().optional(),
     theme: z.enum(["Classic", "Maritime", "Graphite"]).optional(),
     title: z.string().trim().min(1).max(140),
     body: z.string().max(80000).default(""),
@@ -265,6 +265,7 @@ export function blockers(
   pages: number,
   smtp: boolean,
   codes: string[] = [],
+  internalReview = false,
 ) {
   const problems: DraftIssue[] = [];
   const block = (tab: DraftIssue["tab"], message: string) => {
@@ -317,7 +318,7 @@ export function blockers(
     if (email && seen.has(email))
       block("Recipients", "Use a different email for each recipient.");
     seen.add(email);
-    if (d.assurance === "access" && p.role !== "copy" && !codes[i])
+    if (!internalReview && d.assurance === "access" && p.role !== "copy" && !codes[i])
       block(
         "Recipients",
         "Give each reviewer, witness and signer a separate access code.",

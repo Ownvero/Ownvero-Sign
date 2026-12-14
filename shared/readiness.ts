@@ -17,12 +17,13 @@ export function issues(
   pages: number,
   mail: boolean,
   codes: string[],
+  internalReview=false,
 ) {
-  const result = blockers(d, pages, mail, codes);
+  const result = blockers(d, pages, mail, codes,internalReview);
   const advise = (tab: DraftIssue["tab"], message: string) =>
     result.push({ tab, block: false, message });
   if (
-    !privateDelivery(d) &&
+    !privateDelivery(d) && !(internalReview && d.assurance==="access") &&
     d.parties.some((p, i) => p.role !== "copy" && !p.otp && !codes[i])
   )
     advise(

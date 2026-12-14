@@ -57,7 +57,7 @@ export function Review({
   }, [draft]);
   const checked = draftSchema.safeParse(draft);
   const list = checked.success
-    ? issues(checked.data, pages || 100, mail, codes)
+    ? issues(checked.data, pages || 100, mail, codes,!!policy)
     : [];
   const invalid = checked.success ? null : checked.error.issues[0];
   if (invalid)
@@ -292,13 +292,13 @@ export function Review({
                 label={
                   policy
                     ? "Approve version"
-                  :draft.deliverAt
-                    ? "Lock and schedule"
-                    : approval
-                      ? "Lock and request approval"
-                      : mail
-                        ? "Lock and send"
-                        : "Lock and create links"
+                    : draft.deliverAt
+                      ? "Lock and schedule"
+                      : approval
+                        ? "Lock and request approval"
+                        : mail
+                          ? "Lock and send"
+                          : "Lock and create links"
                 }
                 icon={<Send />}
                 busy={busy}

@@ -127,7 +127,7 @@ export function Visual({
         ).map(([title, Icon, prefix]) => (
           <button
             key={title}
-            type="button"
+            type="button" className="icon"
             title={title}
             disabled={complex(rows[current])}
             onClick={() => format(prefix)}
@@ -138,7 +138,7 @@ export function Visual({
         <button type="button" className="text" onClick={() => add(current)}>
           <Plus /> Add paragraph
         </button>
-        <button type="button" title="Remove block" onClick={remove}>
+        <button type="button" className="icon" title="Remove block" onClick={remove}>
           <Trash2 />
         </button>
       </section>

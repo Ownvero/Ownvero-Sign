@@ -175,7 +175,7 @@ app.get(
           ),
       tasks: await rows(
         db,
-        "select t.id,t.title,t.doc,t.done,t.assigned,t.due::text from tasks t join docs d on d.id=t.doc where d.org=$1 order by due",
+        "select t.id,t.title,t.doc,t.done,t.assigned,t.due::text,t.repeat_days as interval,t.escalate from tasks t join docs d on d.id=t.doc where d.org=$1 order by due",
         [u.org],
       ),
     };

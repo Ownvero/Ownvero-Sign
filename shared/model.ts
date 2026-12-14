@@ -425,6 +425,8 @@ export type Entry = {
   title: string;
 };
 export type Task = {
+  interval?: number;
+  escalate?: string[];
   id: string;
   title: string;
   due: string;

@@ -171,6 +171,21 @@ async function sweep(db: DB) {
     );
     await db.query("update tasks set notified=true where id=$1", [t.id]);
   }
+  for (const t of await rows(
+    db,
+    `
+    select t.doc,t.title,step.email,'escalate:'||t.id::text||':'||step.n as dedup
+    from tasks t join docs d on d.id=t.doc
+    cross join lateral unnest(t.escalate) with ordinality as step(email,n)
+    join members m on m.org=d.org and m.email=step.email and not m.suspended
+    where not t.done and t.due<current_date and t.due+step.n::integer<=current_date
+      and ($1::boolean or exists(select 1 from mailboxes b where b.org=d.org))
+      and not exists(select 1 from jobs where dedup='escalate:'||t.id::text||':'||step.n)
+    order by t.due,step.n limit 25 for update of t skip locked`,
+    [smtp],
+  )) {
+    await enqueue(db, t.doc, t.email, "Overdue obligation", t.title, t.dedup);
+  }
   for (const d of await rows(
     db,
     `select d.id,d.draft->>'title' as title,d.terms->>'end' as enddate,m.email from docs d join members m on m.id=d.owner where not m.suspended and d.status='Completed' and d.archived is null and ($1::boolean or exists(select 1 from mailboxes b where b.org=d.org)) and nullif(d.terms->>'end','')::date between current_date and current_date+(d.terms->>'notice')::int and not exists(select 1 from jobs where dedup='renew'||d.id::text||(d.terms->>'end')) limit 25`,
@@ -214,6 +229,7 @@ async function authorised(
   } else if (
     [
       "Obligation due",
+      "Overdue obligation",
       "Renewal window",
       "Approved",
       "Delegation requested",
@@ -224,6 +240,10 @@ async function authorised(
       `select 1 from docs d join members m on m.org=d.org
  where d.id=$1 and m.email=$2 and not m.suspended and
  (case when $3::text='Obligation due' then exists(select 1 from tasks t where t.doc=d.id and t.assigned=m.email and 'task'||t.id::text=$4 and not t.done)
+ when $3='Overdue obligation' then exists(
+    select 1 from tasks t cross join lateral unnest(t.escalate) with ordinality as step(email,n)
+    where t.doc=d.id and not t.done and step.email=m.email and t.due+step.n::integer<=current_date
+    and 'escalate:'||t.id::text||':'||step.n=$4)
  when $3='Renewal window' then d.archived is null and m.id=d.owner and d.status='Completed' and 'renew'||d.id::text||(d.terms->>'end')=$4 and nullif(d.terms->>'end','')::date between current_date and current_date+(d.terms->>'notice')::int
  else m.id=d.owner end)`,
       [job.doc, job.email, job.kind, job.dedup],

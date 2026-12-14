@@ -1,3 +1,4 @@
+import { assign, taskStatus } from "./obligations.js";
 import { enforceApprovalPolicy } from "./policies.js";
 import {
   activateRetrieval,
@@ -738,45 +739,9 @@ export function workflow(app: Express) {
         );
         await log(db, id, u.email, d.hold ? "Released hold" : "Placed on hold");
       } else if (action === "task") {
-        const t = z
-          .object({
-            title: z.string().trim().min(1).max(200),
-            due: z.iso.date(),
-            assigned: z.email(),
-          })
-          .parse(req.body);
-        check(
-          await one(
-            db,
-            "select id from members where org=$1 and email=$2 and not suspended",
-            [u.org, t.assigned],
-          ),
-        );
-        await db.query(
-          "insert into tasks(doc,title,due,assigned) values($1,$2,$3,$4)",
-          [id, t.title, t.due, t.assigned],
-        );
-        await log(
-          db,
-          id,
-          u.email,
-          "Assigned",
-          t.title + " · " + t.assigned + " · " + t.due,
-        );
-      } else if (action === "toggle") {
-        const task = await one(
-          db,
-          "update tasks set done=not done where doc=$1 and id=$2 returning title,done",
-          [id, z.uuid().parse(req.body.id)],
-        );
-        check(task, "Task not found", 404);
-        await log(
-          db,
-          id,
-          u.email,
-          task.done ? "Task completed" : "Task reopened",
-          task.title,
-        );
+        await assign(db, d, u, req.body);
+      } else if (action === "toggle" || action === "stop-repeat") {
+        await taskStatus(db, d, u, req.body, action === "stop-repeat");
       } else check(false, "Action unavailable", 404);
       return { ok: true };
     }),

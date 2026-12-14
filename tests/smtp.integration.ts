@@ -257,6 +257,46 @@ test(
     );
     await tick();
     assert.equal(inbox.length, 5, "legitimate messages still deliver");
+    const {
+      rows: [overdue],
+    } = await pool.query(
+      "insert into tasks(doc,title,due,assigned,escalate,notified) values($1,'Overdue review',current_date-1,'absent@example.org',array[$2::text],true) returning id",
+      [id, owner.email],
+    );
+    await Promise.all([tick(), tick()]);
+    assert.equal(
+      inbox.length,
+      6,
+      "one escalation per step despite concurrent workers",
+    );
+    assert.match(inbox.at(-1) || "", /Overdue review/);
+    await pool.query("update tasks set done=true where id=$1", [overdue.id]);
+    const pending = "escalate:" + task.id + ":1";
+    await pool.query(
+      "update tasks set due=current_date-1,escalate=array[$2::text] where id=$1",
+      [task.id, owner.email],
+    );
+    await tx((db) =>
+      enqueue(
+        db,
+        id,
+        owner.email,
+        "Overdue obligation",
+        "Review no longer due",
+        pending,
+      ),
+    );
+    await tick();
+    assert.equal(
+      (await pool.query("select state from jobs where dedup=$1", [pending]))
+        .rows[0].state,
+      "Cancelled",
+    );
+    assert.equal(
+      inbox.length,
+      6,
+      "a completed task cancels a queued escalation",
+    );
     await t.test(
       "private delivery hides sender links and requires mailbox access, including personal forms",
       async () => {

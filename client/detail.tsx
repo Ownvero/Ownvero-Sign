@@ -465,15 +465,44 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                 {data.tasks
                   .filter((t) => t.doc === d.id)
                   .map((t) => (
-                    <label className="check" key={t.id}>
-                      <input
-                        type="checkbox"
-                        disabled={!editable}
-                        checked={t.done}
-                        onChange={() => act("toggle", { id: t.id })}
-                      />
-                      {t.title} · {date(t.due)} · {t.assigned}
-                    </label>
+                    <section key={t.id}>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          disabled={
+                            !editable || busy || (t.done && !!t.interval)
+                          }
+                          checked={t.done}
+                          onChange={() => act("toggle", { id: t.id })}
+                        />
+                        {t.title} · {date(t.due)} · {t.assigned}
+                      </label>
+                      {!!t.interval && (
+                        <p>
+                          Every {t.interval} days
+                          {editable && !t.done && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className="text"
+                              onClick={() => {
+                                if (
+                                  confirm(
+                                    "Keep this obligation open but stop future repeats?",
+                                  )
+                                )
+                                  act("stop-repeat", { id: t.id });
+                              }}
+                            >
+                              Stop repeating
+                            </button>
+                          )}
+                        </p>
+                      )}
+                      {!!t.escalate?.length && !t.done && (
+                        <p>Escalation order · {t.escalate.join(" → ")}</p>
+                      )}
+                    </section>
                   ))}
                 {editable && (
                   <>
@@ -483,8 +512,20 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                         onSubmit={(e) => {
                           e.preventDefault();
                           const f = e.currentTarget;
-                          act("task", Object.fromEntries(new FormData(f)));
-                          f.reset();
+                          const values = new FormData(f);
+                          const task = {
+                            title: values.get("title"),
+                            assigned: values.get("assigned"),
+                            due: values.get("due"),
+                            interval: Number(values.get("interval")),
+                            escalate: values.getAll("escalate").filter(Boolean),
+                          };
+                          void run(async () => {
+                            await api(path + "task", task);
+                            f.reset();
+                            await refresh();
+                            message("Obligation added");
+                          });
                         }}
                       >
                         <Input label="Obligation" name="title" required />
@@ -501,7 +542,46 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
                               ))}
                           </select>
                         </label>
-                        <button type="submit" className="secondary">
+                        <Input
+                          label="Repeat every (days)"
+                          name="interval"
+                          type="number"
+                          min={0}
+                          max={3650}
+                          defaultValue={0}
+                        />
+                        <p>
+                          Use zero for one occurrence. Completing a repeated
+                          item creates the next one from its due date.
+                        </p>
+                        <details>
+                          <summary>Escalate overdue obligations</summary>
+                          <p>
+                            Choose different members in order. Each day overdue
+                            adds one recipient when mail is configured. Blank
+                            entries are skipped.
+                          </p>
+                          {[1, 2, 3].map((step) => (
+                            <label className="input" key={step}>
+                              Escalation {step}
+                              <select name="escalate">
+                                <option value="">No recipient</option>
+                                {data.members
+                                  .filter((m) => !m.suspended)
+                                  .map((m) => (
+                                    <option key={m.id} value={m.email}>
+                                      {m.email}
+                                    </option>
+                                  ))}
+                              </select>
+                            </label>
+                          ))}
+                        </details>
+                        <button
+                          type="submit"
+                          disabled={busy}
+                          className="secondary"
+                        >
                           Add obligation
                         </button>
                       </form>

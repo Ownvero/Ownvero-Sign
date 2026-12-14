@@ -126,3 +126,6 @@ create index if not exists open_discussions on negotiation_rooms(doc,revision) w
 alter table decisions add column if not exists retrieval_hash text;
 alter table decisions add column if not exists retrieval_tag text;
 create unique index if not exists participant_retrieval on decisions(retrieval_hash) where retrieval_hash is not null;
+alter table tasks add column if not exists repeat_days integer not null default 0 check(repeat_days between 0 and 3650);
+alter table tasks add column if not exists escalate text[] not null default '{}';
+create index if not exists outstanding_obligations on tasks(due) where not done;

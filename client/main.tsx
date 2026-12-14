@@ -8,7 +8,7 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource/newsreader/500.css";
 import "./theme.css";
 import "./experience.css";
-import { useCallback, useState, useEffect } from "react";
+import { lazy, Suspense, useCallback, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
 import {
@@ -27,25 +27,23 @@ import {
   LogOut,
   CheckCheck,
   ArrowRight,
-  ArrowUpRight,
+  CalendarDays,
+  BookOpenCheck,
+  ChartNoAxesCombined,
+  Plug,
   Plus,
   Building2,
 } from "lucide-react";
-import {
-  api,
-  Brand,
-  Dialog,
-  go,
-  Failure,
-  fail,
-  Input,
-  Primary,
-  useAction,
-} from "./ui";
+import { api, Brand, go, Failure, fail, Input, Primary, useAction } from "./ui";
 import { Workspace, SettingsPanel } from "./workspace";
-import { Studio } from "./studio";
+import { Finder } from "./finder";
+const Studio = lazy(async () => ({
+  default: (await import("./studio")).Studio,
+}));
 import { Detail } from "./detail";
-import { Signing } from "./sign";
+const Signing = lazy(async () => ({
+  default: (await import("./sign")).Signing,
+}));
 import { draftSchema, type Dashboard, type RecordView } from "../shared/model";
 const nav = [
   ["Home", House],
@@ -53,8 +51,12 @@ const nav = [
   ["Templates", Library],
   ["Agreements", Signature],
   ["Approvals", CheckCheck],
+  ["Calendar", CalendarDays],
   ["Contacts", BookUser],
+  ["Intelligence", BookOpenCheck],
+  ["Reports", ChartNoAxesCombined],
   ["Activity", Activity],
+  ["Integrations", Plug],
   ["Settings", Settings],
 ] as const;
 function Login({ refresh }: { refresh: () => Promise<void> }) {
@@ -303,7 +305,11 @@ function App() {
       window.scrollTo(0, 0);
     };
     const keys = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === "k" &&
+        !document.querySelector("dialog[open]")
+      ) {
         e.preventDefault();
         search("");
       }
@@ -363,35 +369,11 @@ function App() {
             )}
             {error}
             {query !== null && (
-              <Dialog title="Find a document" close={() => search(null)}>
-                <Input
-                  label="Search by title or counterparty"
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
-                  autoFocus
-                />
-                {data.documents
-                  .filter((d) =>
-                    (d.title + " " + d.terms.counterparty)
-                      .toLowerCase()
-                      .includes(query.toLowerCase()),
-                  )
-                  .map((d) => (
-                    <button
-                      type="button"
-                      className="row"
-                      key={d.id}
-                      onClick={() => {
-                        open(d.id);
-                        search(null);
-                      }}
-                    >
-                      {d.title}
-                      <ArrowUpRight />
-                    </button>
-                  ))}
-                {!data.documents.length && <p>No documents yet</p>}
-              </Dialog>
+              <Finder
+                areas={nav.map(([name]) => name)}
+                data={data}
+                close={() => search(null)}
+              />
             )}
             {studio && doc ? (
               <Studio key={doc.id} {...props} doc={doc} />
@@ -491,7 +473,12 @@ function App() {
                     >
                       <Search />
                       <span>Search documents</span>
-                      <kbd>⌘ K</kbd>
+                      <kbd>
+                        {/Mac|iPhone|iPad/.test(navigator.platform)
+                          ? "⌘"
+                          : "Ctrl"}{" "}
+                        K
+                      </kbd>
                     </button>
                     <button
                       type="button"
@@ -514,9 +501,15 @@ function App() {
                         <header className="pageTitle">
                           <h1>{section}</h1>
                           {editable &&
-                            !["Settings", "Activity", "Contacts"].includes(
-                              section,
-                            ) && (
+                            ![
+                              "Settings",
+                              "Activity",
+                              "Contacts",
+                              "Reports",
+                              "Intelligence",
+                              "Integrations",
+                              "Calendar",
+                            ].includes(section) && (
                               <Primary
                                 busy={busy}
                                 label="New document"
@@ -549,4 +542,15 @@ function App() {
   );
 }
 const root = document.getElementById("root");
-if (root) createRoot(root).render(<App />);
+if (root)
+  createRoot(root).render(
+    <Suspense
+      fallback={
+        <p role="status" className="empty">
+          Opening Pactora…
+        </p>
+      }
+    >
+      <App />
+    </Suspense>,
+  );

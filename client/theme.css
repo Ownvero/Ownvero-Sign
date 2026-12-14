@@ -455,7 +455,7 @@
 .rail nav {
   display: grid;
   gap: 0.25rem;
-  margin-block: 1.75rem;
+  margin-block: 1rem;
 }
 .rail nav a {
   display: flex;
@@ -478,7 +478,7 @@
 }
 .rail nav a:nth-child(4),
 .rail nav a:last-child {
-  margin-top: 1.25rem;
+  margin-top: 1rem;
 }
 .rail small {
   margin-left: auto;

@@ -1,3 +1,4 @@
+import { IntelligenceWorkspace } from "./intelligence";
 import { Portfolio } from "./portfolio";
 import { Policies } from "./policies";
 import { Intake } from "./lifecycle";
@@ -190,6 +191,146 @@ export function Workspace({
       }
     });
   const docs = home ? shown.slice(0, 6) : shown;
+  if (section === "Calendar")
+    return <AgreementCalendar data={data} open={open} />;
+  if (section === "Intelligence")
+    return <IntelligenceWorkspace data={data} open={open} />;
+  if (section === "Integrations")
+    return (
+      <VStack gap={5}>
+        <h2>Business mail</h2>
+        <p>
+          {data.smtp
+            ? "Sending is configured. Check delivery history on each document. Provider acceptance does not confirm inbox delivery."
+            : "Send by manual handoff or connect an authorised mailbox. An administrator can also configure SMTP on the server."}
+        </p>
+        {user.role === "owner" ? (
+          <Mailboxes refresh={refresh} />
+        ) : (
+          <p>Only workspace owners can change the shared mailbox.</p>
+        )}
+        <h2>Sign-in</h2>
+        <LinkSSO />
+        <h2>Service access</h2>
+        <p>
+          Service keys allow a connected application to read records or create
+          drafts. They cannot approve or sign documents.
+        </p>
+        {user.role === "owner" ? (
+          <button type="button" className="text" onClick={() => go("Settings")}>
+            Manage keys in Settings <ArrowRight />
+          </button>
+        ) : (
+          <p>Contact your workspace owner to manage service keys.</p>
+        )}
+      </VStack>
+    );
+  if (section === "Reports") {
+    const active = documents.filter((d) => d.status === "In progress");
+    const today = new Date().toISOString().slice(0, 10);
+    const sent = documents.filter((d) => d.sent && d.created);
+    const median = (values: number[]) => {
+      const sorted = values.sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length
+        ? (sorted[middle] + sorted[Math.floor((sorted.length - 1) / 2)]) / 2
+        : null;
+    };
+    const preparation = median(
+      sent.map((d) => Date.parse(d.sent!) - Date.parse(d.created!)),
+    );
+    return (
+      <VStack gap={5}>
+        <header className="line">
+          <h2>Agreement activity</h2>
+          {!!documents.length && (
+            <button
+              className="secondary"
+              type="button"
+              onClick={() => csv(documents)}
+            >
+              <Download />
+              Export CSV
+            </button>
+          )}
+        </header>
+        {!documents.length ? (
+          <Empty>Your first document will appear here.</Empty>
+        ) : (
+          <>
+            <section className="metrics">
+              <article>
+                <small>Out for signature</small>
+                <b>{active.length}</b>
+              </article>
+              <article>
+                <small>Completed</small>
+                <b>{completed.length}</b>
+              </article>
+              <article>
+                <small>Overdue tasks</small>
+                <b>{tasks.filter((t) => !t.done && t.due < today).length}</b>
+              </article>
+              <article>
+                <small>Median preparation</small>
+                <b>
+                  {preparation === null
+                    ? "—"
+                    : preparation < 120000
+                      ? Math.round(preparation / 1000) + " s"
+                      : Math.round(preparation / 60000) + " min"}
+                </b>
+              </article>
+            </section>
+            <p>
+              Preparation runs from creation to dispatch, including time spent
+              waiting for approvals. Based on {sent.length} sent{" "}
+              {sent.length === 1 ? "document" : "documents"}.
+            </p>
+            <h2>Signed value</h2>
+            {!completed.length ? (
+              <Empty>Complete an agreement to report its value.</Empty>
+            ) : (
+              [...new Set(completed.map((d) => d.terms.currency))].map((c) => {
+                const group = completed.filter((d) => d.terms.currency === c);
+                return (
+                  <article className="row" key={c}>
+                    <strong>{c}</strong>
+                    <small>
+                      {group.length} signed ·{" "}
+                      {group.filter((d) => !d.terms.value).length} missing value
+                    </small>
+                    <b>
+                      {amount(
+                        group.reduce((n, d) => n + cents(d.terms.value, c), 0n),
+                        c,
+                      )}
+                    </b>
+                  </article>
+                );
+              })
+            )}
+            <h2>Open deadlines</h2>
+            {upcoming.length ? (
+              upcoming.slice(0, 20).map((item) => (
+                <button
+                  key={item.id}
+                  className="row"
+                  type="button"
+                  onClick={() => open(item.doc)}
+                >
+                  {item.title}
+                  <small>{date(item.due)}</small>
+                </button>
+              ))
+            ) : (
+              <Empty>No deadlines to show.</Empty>
+            )}
+          </>
+        )}
+      </VStack>
+    );
+  }
   if (section === "Activity")
     return <Timeline events={data.events} open={open} />;
   if (section === "Contacts")

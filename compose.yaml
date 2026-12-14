@@ -56,7 +56,7 @@ services:
       - "127.0.0.1:4317:4317"
     environment:
       SHARED_LIMITS: "true"
-      SIGNING_POLICIES: ${SIGNING_POLICIES:-}
+      SIGNING_POLICIES: ${SIGNING_POLICIES:-handoff,access,email,member}
       PARSER_SIDECAR: "true"
       DATABASE_URL: postgresql://pactora:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@db:5432/pactora
       SECRET: ${SECRET:?Set a stable 32-byte hex secret}

@@ -46,3 +46,11 @@ for path in ['final.pdf', 'certificate.pdf']:
 ```
 
 12 December 2026 local check used pyHanko 0.38.2 and a disposable self-signed root. Both files passed full-file coverage and cryptographic validation under that test root. A two-page consulting agreement produced a three-page signed PDF and one-page certificate. pypdf 7.3.1 extracted Greek, Cyrillic and accented Latin text and matched both SHA-256 fingerprints. Poppler rendering was visually inspected after correcting missing glyphs. This evidence applies to test files only.
+
+## Right-to-left text
+
+Single-script Arabic and Hebrew paragraphs, headings, document titles, headers, footers and table cells use full Noto Sans faces on demand. Fontkit shapes complete words and the renderer positions each word from the right edge. Western numeric tokens such as 12 or 125.50 retain their internal order. Use separate paragraphs or table cells when changing scripts. Recipient names, typed marks and field values retain the existing Latin, Greek and Cyrillic validation.
+
+Use plain unpointed Hebrew or standard Arabic letters. Combining marks, unsupported letters, mixed-script runs, inline emphasis and oversized words are rejected in this mode. It does not implement the complete Unicode Bidirectional Algorithm. Check each language in an independent PDF viewer. When comparing extracted Arabic, apply Unicode NFKC normalisation and account for viewer-inserted directional markers. Preserve original bytes for any signature verification.
+
+The [right-to-left regression](../tests/rtl.test.ts) renders and extracts text from a frozen copy, completed PDF and certificate. A separate synthetic review PDF was independently rendered with Poppler and checked with pdftotext. This is a display check, with no claim of accessibility certification or language review.

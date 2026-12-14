@@ -7,6 +7,7 @@ import {
   ink,
   paint,
   rule,
+  rightToLeft,
   sheet,
   textSheet,
   tint,
@@ -28,11 +29,10 @@ export async function render(
 ): Promise<{ bytes: Buffer; pages: number }> {
   if (draft.body.length > 100000)
     throw new RangeError("Keep the document below 100,000 characters.");
-  validateText(draft.title);
+  if (!rightToLeft(draft.title)) validateText(draft.title);
   const doc = await PDFDocument.create({ updateMetadata: false });
   doc.setTitle(draft.title);
   doc.setCreator("PACTORA");
-  const fonts = await documentFonts(doc);
   const bright =
     draft.theme === "Maritime"
       ? rgb(0.09, 0.23, 0.47)
@@ -45,6 +45,12 @@ export async function render(
       : draft.theme === "Graphite"
         ? rgb(0.94, 0.94, 0.94)
         : tint;
+  const fonts = await documentFonts(
+    doc,
+    [draft.title, draft.header, draft.body, draft.footer].join("\n"),
+  );
+  if (rightToLeft(draft.title))
+    wrap(draft.title, fonts, 24, contentWidth, true);
   const image = imageLoader(doc);
   let page: PDFPage | undefined;
   let top = sheet.top;

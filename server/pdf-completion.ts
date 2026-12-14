@@ -344,7 +344,7 @@ export async function complete(
     : undefined;
   const now = new Date();
   const doc = await PDFDocument.load(source, { updateMetadata: false });
-  const fonts = await documentFonts(doc);
+  const fonts = await documentFonts(doc, info.title);
   const mark = signatureWriter(doc, fonts);
   const extra = await overlay(doc, fonts, info.fields, mark);
   await appendEvidence(doc, fonts, info, mark, extra);
@@ -352,7 +352,7 @@ export async function complete(
   const audit = await PDFDocument.create({ updateMetadata: false });
   audit.setTitle(`Certificate of completion • ${info.title}`);
   audit.setCreator("PACTORA");
-  const auditFonts = await documentFonts(audit);
+  const auditFonts = await documentFonts(audit, info.title);
   await appendEvidence(audit, auditFonts, info, mark, [], sha(bytes));
   const certificate = await finish(audit, key, now);
   return { bytes, certificate, sealed: Boolean(key) };

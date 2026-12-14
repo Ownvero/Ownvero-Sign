@@ -22,7 +22,12 @@ const fontBytes = {
   script: readFileSync("assets/GreatVibes-Regular.ttf"),
 };
 
-export async function documentFonts(doc: PDFDocument) {
+const arabic = /\p{Script=Arabic}/u;
+const hebrew = /\p{Script=Hebrew}/u;
+export const rightToLeft = (value: string) =>
+  arabic.test(value) || hebrew.test(value);
+
+export async function documentFonts(doc: PDFDocument, text = "") {
   doc.registerFontkit(fontkit);
   // Subsetting the bundled Noto faces loses visible glyphs in Poppler even with a correct text map.
   const embed = (face: keyof typeof fontBytes) =>
@@ -32,7 +37,24 @@ export async function documentFonts(doc: PDFDocument) {
     });
   const regular = await embed("regular");
   const bold = await embed("bold");
-  return { regular, bold };
+  async function pair(script: "Arabic" | "Hebrew") {
+    const family = "assets/NotoSans" + script + "-";
+    const normal = await doc.embedFont(readFileSync(family + "Regular.ttf"), {
+      subset: false,
+      features: { liga: false },
+    });
+    const heavy = await doc.embedFont(readFileSync(family + "Bold.ttf"), {
+      subset: false,
+      features: { liga: false },
+    });
+    return { regular: normal, bold: heavy };
+  }
+  return {
+    regular,
+    bold,
+    arabic: arabic.test(text) ? await pair("Arabic") : undefined,
+    hebrew: hebrew.test(text) ? await pair("Hebrew") : undefined,
+  };
 }
 export async function scriptFont(doc: PDFDocument) {
   return doc.embedFont(fontBytes.script, { subset: true });
@@ -91,7 +113,68 @@ export function rule(
 }
 
 type Span = { text: string; font: PDFFont; width: number };
-type Line = Span[];
+type Line = Span[] & { rtlWidth?: number };
+
+// Fontkit shapes each right-to-left word. Position complete words from the
+// right margin and keep Western numbers in left-to-right order. Refuse mixed
+// writing systems and unsupported marks instead of guessing their positions.
+function rtlLines(
+  text: string,
+  fonts: Fonts,
+  size: number,
+  width: number,
+  bold: boolean,
+) {
+  const style = bold ? "bold" : "regular";
+  const isArabic = arabic.test(text);
+  const face = (isArabic ? fonts.arabic : fonts.hebrew)?.[style];
+  const latin = fonts[style];
+  const letters = isArabic
+    ? /^[\u0621-\u063a\u0641-\u064a]+$/u
+    : /^[\u05d0-\u05ea]+$/u;
+  const invalid = () =>
+    new RangeError(
+      "Use plain Hebrew or Arabic words, spaces and Western numbers on a separate line. Remove mixed scripts, inline formatting and combining marks.",
+    );
+  if (!face) throw invalid();
+  const lines: Line[] = [];
+  const gap = face.widthOfTextAtSize(" ", size);
+  let line: Line = [],
+    used = 0;
+  function finish() {
+    line.rtlWidth = width;
+    lines.push(line);
+    line = [];
+    used = 0;
+  }
+  const span = (text: string, font: PDFFont) => ({
+    text: printable(font, text),
+    font,
+    width: font.widthOfTextAtSize(text, size),
+  });
+  for (const token of text.normalize("NFC").trim().split(/\s+/)) {
+    const suffix = token.match(/[.,!?:،؛؟]$/u)?.[0];
+    const word = suffix ? token.slice(0, -1) : token;
+    const number = /^[0-9]+(?:[.,:-][0-9]+)*$/.test(word);
+    if (!number && !letters.test(word)) throw invalid();
+    const spans = [span(word, number ? latin : face)];
+    if (suffix)
+      spans.push(span(suffix, supports(latin, suffix) ? latin : face));
+    const length = spans.reduce((sum, item) => sum + item.width, 0);
+    if (length > width)
+      throw new RangeError("Shorten this word or widen the column.");
+    if (used && used + gap + length > width) finish();
+    if (used) {
+      spans[0].width += gap;
+      used += gap;
+    }
+    line.push(...spans);
+    used += length;
+  }
+  finish();
+  return lines;
+}
+
 // Measure with the embedded fonts. Only split a word when it is wider than the entire line.
 export function wrap(
   text: string,
@@ -101,6 +184,7 @@ export function wrap(
   bold = false,
   markup = false,
 ) {
+  if (rightToLeft(text)) return rtlLines(text, fonts, size, width, bold);
   const lines: Line[] = [[]];
   let line = lines[0],
     used = 0,
@@ -153,9 +237,11 @@ export function paint(
   size: number,
   color = ink,
 ) {
+  x += line.rtlWidth ?? 0;
   for (const span of line) {
+    if (line.rtlWidth) x -= span.width;
     label(page, span.text, x, top, span.font, size, color);
-    x += span.width;
+    if (!line.rtlWidth) x += span.width;
   }
 }
 export function textSheet(

@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   PenLine,
 } from "lucide-react";
-import { templates } from "./templates";
+import { templates, pricing } from "./templates";
 import {
   api,
   date,
@@ -40,7 +40,24 @@ const labels: Record<string, string> = {
   address: "Property address",
   condition: "Condition",
   action: "Action needed",
+  criteria: "Review criteria",
+  reviewDays: "Review period in days",
+  reference: "Reference number and title",
+  agreement: "Governing agreement",
+  contact: "Responsible contact and address",
+  campaign: "Campaign name",
+  rights: "Permitted use, territory and duration",
+  section: "Clause number and title",
+  replacement: "Replacement wording",
+  end: "New end date",
+  charges: "Renewal charges and payment schedule",
+  notice: "Advance review period in days",
+  validUntil: "Quotation valid through",
+  goods: "Goods to supply",
+  specification: "Specification and quality standard",
 };
+const durations = ["days", "reviewDays", "notice"];
+const dates = ["date", "start", "delivery", "end", "validUntil"];
 export function Starter({
   data,
   open,
@@ -69,9 +86,9 @@ export function Starter({
       k === "client" ? client : values[k]?.trim() || "",
     ]),
   );
-  const sales = index === 0 || index === 2;
+  const sales = pricing[template.title];
   const owner = data.members.find((m) => m.id === reviewer);
-  const body = sales
+  const body = sales?.scope
     ? template.body.replace(
         "\n\n## ",
         () => (scope.trim() ? "\n\n" + scope.trim() : "") + "\n\n## ",
@@ -90,6 +107,15 @@ export function Starter({
         throw Error(
           "Choose a reviewer with a different email from the signer.",
         );
+      if (variables.some((k) => !params[k]) || (sales?.scope && !scope.trim()))
+        throw Error("Complete all required fields.");
+      const finish = params.end || params.delivery;
+      if (params.start && finish && finish < params.start)
+        throw Error("The end or delivery date must follow the start date.");
+      if (params.validUntil && params.delivery < params.validUntil)
+        throw Error(
+          "Choose a delivery date on or after the quotation deadline.",
+        );
       const options = { order: 1, otp: data.smtp };
       const result = draftSchema.safeParse({
         ...proposal,
@@ -99,6 +125,9 @@ export function Starter({
             : data.signingPolicies[0],
         terms: {
           ...template.terms,
+          effective: params.start || "",
+          end: params.end || "",
+          notice: params.notice ? Number(params.notice) : template.terms.notice,
           counterparty: client,
           value: sales ? fee : "",
           currency,
@@ -107,7 +136,7 @@ export function Starter({
           sales && fee
             ? [
                 {
-                  name: "Project fee",
+                  name: sales.label,
                   price: fee,
                   quantity: 1,
                   tax: 0,
@@ -160,7 +189,17 @@ export function Starter({
             label="Starting point"
             options={templates.map((t, i) => [String(i), t.title])}
             value={String(index)}
-            onChange={(i) => pick(+i)}
+            onChange={(i) => {
+              if (+i !== index) {
+                pick(+i);
+                detail("");
+                quote("");
+                enter({
+                  provider: values.provider,
+                  client: values.client || "",
+                });
+              }
+            }}
           />
           <section className="formgrid">
             <Input
@@ -201,20 +240,20 @@ export function Starter({
                 key={k}
                 label={
                   k === "days"
-                    ? index === 0
-                      ? "Payment terms in days"
-                      : "Inspection period in days"
+                    ? index === 4
+                      ? "Inspection period in days"
+                      : "Payment terms in days"
                     : labels[k] || k
                 }
                 type={
-                  k === "days"
+                  durations.includes(k)
                     ? "number"
-                    : ["date", "start", "delivery"].includes(k)
+                    : dates.includes(k)
                       ? "date"
                       : "text"
                 }
-                min={k === "days" ? 1 : undefined}
-                max={k === "days" ? 3650 : undefined}
+                min={durations.includes(k) ? 1 : undefined}
+                max={durations.includes(k) ? 3650 : undefined}
                 maxLength={k === "client" ? 80 : 160}
                 required={k !== "client"}
                 placeholder={
@@ -227,20 +266,23 @@ export function Starter({
           </section>
           {sales && (
             <>
-              <label className="input">
-                Project scope
-                <textarea
-                  rows={3}
-                  required
-                  maxLength={1800}
-                  value={scope}
-                  placeholder="What will be delivered, and by when?"
-                  onChange={(e) => detail(e.target.value)}
-                />
-              </label>
+              {sales.scope && (
+                <label className="input">
+                  {sales.scope}
+                  <textarea
+                    rows={3}
+                    required
+                    maxLength={1800}
+                    value={scope}
+                    placeholder="What will be delivered, and by when?"
+                    onChange={(e) => detail(e.target.value)}
+                  />
+                </label>
+              )}
               <section className="formgrid">
                 <Input
-                  label="Project fee (optional)"
+                  label={sales.label + (sales.required ? "" : " (optional)")}
+                  required={sales.required}
                   placeholder="0.00"
                   inputMode="decimal"
                   pattern={
@@ -312,7 +354,7 @@ export function Starter({
               )}
             {sales && fee && (
               <h3>
-                Project fee · {currency} {fee}
+                {sales.label} · {currency} {fee}
               </h3>
             )}
             <footer>
@@ -320,7 +362,8 @@ export function Starter({
             </footer>
           </section>
           <small>
-            Text preview · Check the full PDF in the editor before sharing.
+            Unreviewed starting point. Check the wording, parties and full PDF
+            before sharing. Seek legal review where needed.
           </small>
         </section>
       </form>

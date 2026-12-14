@@ -29,7 +29,7 @@ services:
 
   parser:
     build: .
-    command: ["dist/server/parser-service.js"]
+    command: ["--disable-wasm-trap-handler", "dist/server/parser-service.js"]
     restart: unless-stopped
     network_mode: none
     read_only: true
@@ -41,11 +41,12 @@ services:
     cpus: 2
     pids_limit: 128
     ulimits:
+      as: 1610612736
       core: 0
       fsize: 0
       nofile: 128
     healthcheck:
-      test: ["CMD","/nodejs/bin/node","-e","require('node:net').connect('/app/run/parser.sock').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      test: ["CMD","/nodejs/bin/node","--disable-wasm-trap-handler","-e","require('node:net').connect('/app/run/parser.sock').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 3

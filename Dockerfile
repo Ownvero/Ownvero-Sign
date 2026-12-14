@@ -19,7 +19,7 @@ FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b52
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4317
 COPY --from=dependencies --chown=1000:1000 /app/run ./run
-COPY --from=build /app/dist ./dist
+COPY --from=build --chown=1000:1000 /app/dist ./dist
 COPY --chown=1000:1000 package.json LICENSE THIRD_PARTY_NOTICES.md ./
 COPY --chown=1000:1000 assets/ ./assets/
 COPY --chown=1000:1000 server/schema.sql server/mailboxes.sql server/oidc.sql ./server/

@@ -62,7 +62,8 @@ import {
   useAction,
   type DocumentProps,
 } from "./ui";
-import { Pages, raster, docx, imageFile } from "./pages";
+import { Pages } from "./pages";
+import { Originals, importFiles } from "./imports";
 import { TermsForm } from "./detail";
 const first: Party = {
   name: "",
@@ -211,32 +212,36 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
       );
     });
   }
+  const [importCount, refreshOriginals] = useState(0);
+  const [asText, setAsText] = useState(false);
+  const [retained, report] = useState("");
   async function imported(files: File[]) {
-    let body = d.body;
-    const images = [...d.images];
-    for (const file of files) {
-      if (file.name.toLowerCase().endsWith(".docx")) {
-        body += "\n" + (await docx(file));
-        continue;
+    report("");
+    await save();
+    try {
+      const { patch, held } = await importFiles(
+        doc.id,
+        revision.current,
+        d,
+        files,
+        asText,
+      );
+      if (held.length)
+        report(
+          "Original only · " +
+            held.join(", ") +
+            ". Detected protected or unsupported content, such as a signature, annotation or revision. No conversion was applied to these files.",
+        );
+      if (patch) {
+        if (current.current !== d)
+          throw Error(
+            "The draft changed during import. Review the saved originals and retry.",
+          );
+        change(patch);
       }
-      if (file.type === "application/pdf") {
-        for (const page of await raster(file, true)) {
-          body += "\n[page:" + images.length + "]\n";
-          images.push(page);
-        }
-      } else {
-        body += "\n[image:" + images.length + "]\n";
-        images.push(await imageFile(file));
-      }
+    } finally {
+      refreshOriginals((value) => value + 1);
     }
-    change({
-      images,
-      body: body.trim(),
-      title:
-        d.title === "Untitled document"
-          ? files[0].name.replace(/\.[^.]+$/, "")
-          : d.title,
-    });
   }
   const parties = d.parties;
   const updateParty = (i: number, p: Partial<Party>) =>
@@ -489,11 +494,13 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                     <FileUp /> Import
                     <input
                       aria-label="Import files"
+                      disabled={busy}
                       type="file"
                       multiple
                       accept="application/pdf,.docx,image/png,image/jpeg"
                       onChange={(e) => {
                         const files = Array.from(e.target.files || []);
+                        e.target.value = "";
                         if (files.length) void run(() => imported(files));
                       }}
                     />
@@ -522,9 +529,20 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                   }}
                 />
                 <small>
-                  PDF pages import as images. Word imports paragraph text only.
-                  Review the preview before sending.
+                  Imports save the original PDF or Word file for editors. Drafts
+                  use PDF page images or Word paragraphs. Keep signed evidence
+                  separate and check every page before sending.
                 </small>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={asText}
+                    onChange={(event) => setAsText(event.target.checked)}
+                  />{" "}
+                  Import editable PDF text without layout
+                </label>
+                {retained && <p role="status">{retained}</p>}
+                <Originals id={doc.id} updated={importCount} />
                 <Arrange body={d.body} onChange={(body) => change({ body })} />
                 {importedPages.map(({ i, id }, n) => (
                   <section className="flex" key={i}>
@@ -535,7 +553,21 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                       onClick={() =>
                         void run(async () => {
                           const rotated = await rotate(d.images[id]);
+                          if (current.current !== d)
+                            throw Error(
+                              "The draft changed. Try rotating again.",
+                            );
+                          const size = d.pageSizes?.[id];
                           change({
+                            pageSizes: size
+                              ? {
+                                  ...d.pageSizes,
+                                  [id]: {
+                                    width: size.height,
+                                    height: size.width,
+                                  },
+                                }
+                              : d.pageSizes,
                             images: d.images.map((s, k) =>
                               k === id ? rotated : s,
                             ),

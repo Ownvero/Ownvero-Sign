@@ -21,6 +21,20 @@ export function workerOptions() {
   };
 }
 
+function resourceLimits(wasm: boolean) {
+  // Node 22 loads WebAssembly for undici and native TS. Allow the additional
+  // virtual code range only where needed and disable large trap reservations.
+  const space = wasm ? 1610612736 : 805306368;
+  return [
+    "--as=" + space + ":" + space,
+    "--core=0:0",
+    "--cpu=6:6",
+    "--fsize=0:0",
+    "--nofile=128:128",
+    "--",
+  ];
+}
+
 // Only application-selected entry points are mounted. No upload paths or names
 // ever participate in the command. No host root, home, tmp, proc or credentials.
 export function linuxParser(file: string, kind: Kind) {
@@ -42,20 +56,11 @@ export function linuxParser(file: string, kind: Kind) {
         ? ["pdfjs-dist", "@napi-rs"]
         : ["sharp", "@img", "detect-libc", "semver"];
   const entry = "/app/" + basename(file);
-  const runtime = file.endsWith(".ts")
-    ? "--disable-wasm-trap-handler"
-    : "--jitless";
-  // Native TS loading requires WebAssembly and a larger virtual code range.
-  const space = file.endsWith(".ts") ? 1610612736 : 805306368;
+  const wasm = file.endsWith(".ts") || kind === "pdf";
   return {
     command: "/usr/bin/prlimit",
     args: [
-      "--as=" + space + ":" + space,
-      "--core=0:0",
-      "--cpu=6:6",
-      "--fsize=0:0",
-      "--nofile=128:128",
-      "--",
+      ...resourceLimits(wasm),
       "/usr/bin/bwrap",
       "--unshare-all",
       "--unshare-user",
@@ -98,7 +103,7 @@ export function linuxParser(file: string, kind: Kind) {
       "/",
       "--",
       "/node",
-      runtime,
+      wasm ? "--disable-wasm-trap-handler" : "--jitless",
       "--permission",
       ...(kind === "docx" ? [] : ["--allow-addons"]),
       "--allow-fs-read=/app",
@@ -141,14 +146,9 @@ export function localParser(input: Buffer, kind: Kind, sidecar = false) {
           args: [
             ...(sidecar
               ? [
-                  "--as=805306368:805306368",
-                  "--core=0:0",
-                  "--cpu=6:6",
-                  "--fsize=0:0",
-                  "--nofile=128:128",
-                  "--",
+                  ...resourceLimits(kind === "pdf"),
                   process.execPath,
-                  "--jitless",
+                  kind === "pdf" ? "--disable-wasm-trap-handler" : "--jitless",
                 ]
               : []),
             "--max-old-space-size=" + (kind === "pdf" ? 128 : 64),

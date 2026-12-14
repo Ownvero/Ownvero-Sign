@@ -122,6 +122,15 @@ export const draftSchema = z
     body: z.string().max(80000).default(""),
     header: z.string().max(120).default(""),
     footer: z.string().max(120).default(""),
+  pageSizes: z
+    .record(
+      z.string().regex(/^(?:[0-9]|[1-5][0-9])$/),
+      z.strictObject({
+        width: z.number().min(150).max(2400),
+        height: z.number().min(150).max(2400),
+      }),
+    )
+    .optional(),
     images: z
       .array(
         z

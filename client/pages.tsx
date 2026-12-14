@@ -9,7 +9,7 @@ export const imageFile = (file: File) =>
     r.onload = () => resolve(String(r.result));
     r.readAsDataURL(file);
   });
-export async function raster(blob: Blob, importing = false, text?: string[]) {
+async function raster(blob: Blob, text?: string[]) {
   if (blob.size > 24000000) throw Error("Choose a PDF under 24 MB");
   const pdf = await import("pdfjs-dist");
   pdf.GlobalWorkerOptions.workerSrc = (
@@ -23,7 +23,7 @@ export async function raster(blob: Blob, importing = false, text?: string[]) {
   });
   try {
     const file = await job.promise;
-    if (file.numPages > (importing ? 45 : 110)) throw Error("Too many pages");
+    if (file.numPages > 110) throw Error("Too many pages");
     const pages: string[] = [];
     for (let i = 1; i <= file.numPages; i++) {
       const page = await file.getPage(i);
@@ -54,30 +54,6 @@ export async function raster(blob: Blob, importing = false, text?: string[]) {
     await job.destroy();
   }
 }
-export async function docx(file: File) {
-  if (file.size > 10000000) throw Error("DOCX exceeds 10 MB");
-  const { unzipSync, strFromU8 } = await import("fflate");
-  const raw = unzipSync(new Uint8Array(await file.arrayBuffer()), {
-    filter: (f) => f.name === "word/document.xml" && f.originalSize < 3000000,
-  })["word/document.xml"];
-  if (!raw) throw Error("Missing or oversized Word document");
-  const xml = new DOMParser().parseFromString(
-    strFromU8(raw),
-    "application/xml",
-  );
-  if (
-    xml.getElementsByTagName("parsererror").length ||
-    xml.documentElement.localName !== "document"
-  )
-    throw Error("This Word document could not be read.");
-  return Array.from(xml.getElementsByTagNameNS("*", "p"))
-    .map((p) =>
-      Array.from(p.getElementsByTagNameNS("*", "t"))
-        .map((t) => t.textContent)
-        .join(""),
-    )
-    .join("\n");
-}
 export function Pages({
   file,
   overlay,
@@ -94,7 +70,7 @@ export function Pages({
     let active = true;
     const text: string[] = [];
     if (file)
-      void raster(file, false, text)
+      void raster(file, text)
         .then((arr) => {
           if (active) {
             set(arr);

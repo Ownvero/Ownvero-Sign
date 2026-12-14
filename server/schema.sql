@@ -102,4 +102,16 @@ create table if not exists checkouts(
 create table if not exists payment_events(
   id text primary key, doc uuid not null references checkouts on delete cascade,
   kind text not null, received timestamptz not null default clock_timestamp()
+create table if not exists originals(
+  id uuid primary key,
+  doc uuid not null references docs on delete cascade,
+  revision int not null,
+  name text not null,
+  kind text not null check(kind in ('pdf','docx')),
+  sha text not null,
+  bytes bytea not null,
+  preserved boolean not null,
+  authority text not null,
+  created timestamptz not null default clock_timestamp(),
+  unique(doc,sha)
 );

@@ -1,32 +1,50 @@
-# Document and signature images
+# Import, evidence and decoder isolation
 
-PACTORA accepts single-frame PNG and JPEG data URLs for PDF composition and image signatures. Browser rendering of imported PDFs and DOCX files happens separately. This decoder does not inspect general attachments, original imported documents or legacy evidence for malware.
+## Using original files
 
-## Processing
+**Write → Import** accepts PDF, DOCX, PNG and JPEG. Authorised owners and editors send PDF and Word files to their PACTORA installation. Each successful PDF or DOCX import retains the exact original in PostgreSQL against the current draft and revision. Editors can expand **Original files** before or after sending, compare SHA-256 and download the bytes. Scanning a file in an isolated environment before opening it is important. Active content and malware can survive in these originals. Only open trusted files.
 
-The API checks the declared format against container headers and dimensions. It rejects malformed lengths, PNG animation markers, PNG data after the end marker and unsupported JPEG framing. A valid header alone never authorizes embedding.
+The ordinary send freezes a newly composed PDF. Visual PDF pages keep their source viewport dimensions in points and use JPEG images. The editable PDF text option imports extracted text, discarding layout. Check reading order and spelling. Scans need an actual text layer for this option. Word imports paragraph text and can omit layout, headers, footnotes, images and other features. Review every page, field and price in the preview before sending.
 
-Each uncached image goes over standard input to a fresh Node process. The executable, module and arguments are selected by application code. The child receives only three resource tuning variables. Application credentials, signing keys, Node preload flags and integration settings are excluded from its environment. No upload names, URLs or local input paths are passed on the command line. The worker restricts [Sharp input operations](https://sharp.pixelplumbing.com/api-utility/#block) to PNG and JPEG buffers, applies orientation, resizes without enlarging, rejects blank signatures and re-encodes without preserving metadata. The API checks the resulting image before embedding with pdf-lib. Original data in stored draft revisions remains subject to normal access and retention controls.
+PACTORA preserves originals without producing new signing pages when PDF.js detects signatures, forms, annotations, JavaScript actions or embedded files, or when Word import detects signature parts, macros, embedded objects, tracked edits, comments, field codes or certain unsupported constructs. The importer flags these cases as **Original only**. Detection is conservative and incomplete. A visual mark inside page content can resemble a signature. Never rely on automatic detection, convert signed legal records to start a new signing process or treat a new rendition as an existing signed document. Keep the independent original and its verification material. Use the separate migration procedure for legacy evidence.
 
-| Per-process or image limit | Value |
-| --- | --- |
-| Active child jobs per API instance | 2 |
-| Waiting jobs per API instance | 8, up to 5 seconds |
-| Input | 6,000,000 characters in a data URL. Signature bytes limited to 1 MiB |
-| Declared input | 10,000 pixels per side, 16 million pixels per image, 4 million for signatures |
-| Total input per image loader | 120 million pixels, with repeat image reuse |
-| Output | 2,600 pixels per side, 1,024 for signatures, 28 MiB pipe buffer |
-| Time | 5 seconds for Sharp processing and an 8-second parent deadline with forced termination |
-| Memory | 64 MiB V8 old space, disabled Sharp cache, single-thread concurrency, resident memory sampled every 40 ms with a 256 MiB stop threshold |
+Uploads and draft edits are separate transactions. If a later file fails, editing conflicts or the user undoes a change, previously accepted originals stay with the document. A duplicate upload to the same document reuses the original. A new document, copied template or linked renewal does not inherit original-file access. Erasing the parent document through retention cascades to its originals. Backups need separate retention and access policies.
 
-## Deployment boundary
+## Deployment
 
-Process separation contains ordinary native crashes. Both processes run under the same OS account. [Node permissions](https://nodejs.org/docs/latest-v22.x/api/permissions.html) restrict ordinary JavaScript filesystem and process operations. Native add-ons are expressly allowed. Memory sampling can miss brief spikes, and the heap ceiling excludes native allocations. The worker shares host network access. The API still handles base64, the normalized image and PDF composition. No kernel-enforced decoder sandbox or hard resident memory ceiling is provided.
+**Docker Compose** starts an isolated parser container using the application image, a non-root identity, a read-only root, no Linux capabilities, no external network interfaces and no application credentials. API and parser share a dedicated Unix socket volume, mounted read-only by the API. Keep that volume private. The parser has a 1 GiB aggregate memory limit, two CPU cores and a 128-process limit. Verify those limits are effective with the deployed container runtime. The service refuses startup with configured database or installation secrets or a non-loopback network interface. Restore the parser separately from customer data and never add network access to debug an import failure.
 
-Before accepting hostile public traffic, enforce aggregate CPU, memory, process and request limits, test representative concurrency, and use a separate least-privileged execution environment for stronger filesystem and network isolation. Keep Sharp and its native dependencies current. Per-instance queue limits multiply across replicas. A failed worker rejects the image. There is no automatic in-process decoding fallback.
+**Native Linux** expects Debian-compatible glibc paths, x86-64 or arm64, /usr/bin/prlimit from util-linux and /usr/bin/bwrap with unprivileged user namespaces and --disable-userns support. Install the bubblewrap and util-linux distribution packages. The application creates a new user, PID, mount and network namespace for each worker. It mounts read-only runtime libraries, Node, package metadata, a single worker entry point and a format-specific dependency set. There is no host root, home, proc or workspace mount. Test the namespace probe on the target. Unsupported configurations reject parsing. Use Compose if the host forbids user namespaces. Leave host security settings in place.
 
-The standalone, Docker and local launcher builds compile `server/image-worker.ts` into `dist/server/image-worker.js`. Source tests use Node 22.22+ with native type stripping. The optional Vercel profile explicitly packages the compiled worker and native dependencies. Confirm child process support, platform-specific binaries, function size, time and payload limits on the actual host before relying on it.
+**Local Mac and Windows** retain a limited evaluation path only for loopback hosts and origins. They run disposable workers with Node permissions, heap limits, timeouts and input checks. They lack the Linux kernel boundary and should only handle trusted synthetic files. Optional hosted functions without these isolation primitives cannot process imports or image marks. No parser failure silently switches to in-process parsing.
 
-## Checks
+## Processing and ceilings
 
-Run `node --import tsx --test tests/image-safety.test.ts tests/pdf.test.ts tests/portability.test.ts`. Local macOS tests also exercised the compiled worker through both ordinary and simulated hosted path selection. A real Vercel runtime, Linux container and kernel isolation were outside that verification.
+Each worker reads bounded bytes over stdin. It receives only resource tuning variables. It excludes application credentials, preload flags and integration settings. The API checks container framing, image dimensions and worker output. [Sharp](https://sharp.pixelplumbing.com/api-utility/#block) accepts single-frame PNG and JPEG buffers only, applies orientation, rejects blank signature images, resizes without enlarging and strips metadata from its rendition. PDF.js uses packaged fonts and character maps. Word extraction reads only the main XML part using fflate and a namespace-aware saxes parser. Document types, duplicate parts and oversized XML are rejected. External references are never requested.
+
+| Limit | Boundary |
+|---|---|
+| Queue | Two active workers and eight pending for up to five seconds per queue. Separate import and image queues share the Compose service limit. |
+| Per worker | Six Linux CPU seconds, eight seconds elapsed, 128 open descriptors, zero core and regular file output, 28 MiB pipe buffer. Sharp has a five-second processing timeout. |
+| Linux virtual address space | 768 MiB for compiled image and Word workers. 1.5 GiB for PDF and source TypeScript workers because Node requires WebAssembly virtual reservations. |
+| V8 old space | 128 MiB for PDF, 64 MiB otherwise. Native allocations are outside this heap. |
+| Archive | Up to 30 unique originals and 64 MB per document. PDF input at most 16 MB, DOCX at most 10 MB, constrained by the API JSON body limit. |
+| PDF | Up to 45 pages, viewport dimensions 150 to 2,400 points per side. Up to 1,550 pixels per side, 18 million characters of page images and text. |
+| DOCX | 2,000 ZIP entries, 3 MB main XML, XML depth 128, 80,000 extracted characters. |
+| Images | 6 million data URL characters, signatures at most 1 MiB. Up to 10,000 pixels per side, 16 million pixels for a document image, 4 million for a signature. |
+| Composition | Up to 120 million uncached pixels per image loader. Output up to 2,600 pixels per side, or 1,024 for signatures. |
+
+The parent still processes base64, normalised images, internally composed PDFs and database records. Browser previews render generated pages using PDF.js. Node permissions permit native add-ons for PDF and image parsing. A hostile native workload could compromise its parser environment. Limit ingress, memory, concurrent requests, replicas and disk usage, test hostile workloads and keep runtimes current. This is an engineering control with no independent security certification.
+
+## Integrity checks
+
+The originals API requires a workspace editing session. It refuses viewer, service, personal link and cross-workspace access. A SHA-256 digest and installation MAC authenticate the original and its document, revision, filename, kind and preservation status at download. The UI checks the digest against the selected upload and again when saving. The audit trail records the digest. The original remains separate from exported signing evidence and credentials.
+
+Run the following against the [isolated test environment](TESTING.md).
+
+```sh
+node --import tsx --test tests/image-safety.test.ts tests/pdf.test.ts tests/imports.integration.ts
+npm run test:e2e -- --grep 'import PDF pages'
+```
+
+The Linux probe removes Node permission flags and tests denial of a host loopback listener and workspace path. Integration checks cover duplicate uploads, stale revisions, original-byte retrieval, damaged files, protected content, cross-workspace denial and corruption detection.

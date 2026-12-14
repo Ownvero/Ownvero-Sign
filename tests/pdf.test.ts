@@ -172,7 +172,11 @@ test("real PDF byte ranges authenticate with an ephemeral operator key and fail 
   const { bytes } = await render(draft);
   const output = await complete(bytes, info(bytes));
   assert.equal(output.sealed, true);
+  const { parse } = await import("../server/parser.js");
   for (const pdf of [output.bytes, output.certificate]) {
+    assert.deepEqual(JSON.parse((await parse(pdf, "pdf")).toString()), {
+      preserve: true,
+    });
     const range = /\/ByteRange\s*\[0\s+(\d+)\s+(\d+)\s+(\d+)\]/.exec(
       pdf.toString("latin1"),
     );
@@ -226,4 +230,18 @@ test("empty or transparent signature images are rejected", async () => {
   await assert.rejects(
     validateMark("data:image/png;base64," + b.toString("base64")),
   );
+});
+
+test("imported page geometry survives scaling and prevents placement against a distorted rendition", async () => {
+  const input = {
+    ...draft,
+    body: "[page:0]",
+    images: [await image()],
+    pageSizes: { 0: { width: 670, height: 335 } },
+  };
+  const { bytes } = await render(input);
+  const page = (await PDFDocument.load(bytes)).getPage(0);
+  assert.deepEqual(page.getSize(), { width: 670, height: 335 });
+  input.pageSizes[0].height = 670;
+  await assert.rejects(render(input), RangeError);
 });

@@ -269,11 +269,12 @@ test("import PDF pages and DOCX text, rotate, reorder, save and recover a previo
   await page.goto("/");
   await page.getByRole("button", { name: "New document" }).click();
   const content = page.getByLabel("Document content");
+  const pdfBytes = Buffer.from(await pdf.save());
   await page.getByLabel("Import files").setInputFiles([
     {
       name: "Brief.pdf",
       mimeType: "application/pdf",
-      buffer: Buffer.from(await pdf.save()),
+      buffer: pdfBytes,
     },
     {
       name: "Appendix.docx",
@@ -282,7 +283,7 @@ test("import PDF pages and DOCX text, rotate, reorder, save and recover a previo
       buffer: Buffer.from(docx),
     },
   ]);
-  await expect(content).toHaveValue(/Final appendix/);
+  await expect(content).toHaveValue(/Final appendix/, { timeout: 20_000 });
   await page.getByTitle("Move down").first().click();
   await expect(content).toHaveValue(/^\[page:1\]/);
   await page.getByTitle("Rotate page").first().click();
@@ -290,6 +291,18 @@ test("import PDF pages and DOCX text, rotate, reorder, save and recover a previo
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.reload();
   await expect(content).toHaveValue(/Final appendix/);
+  await expect(page.locator(".paper img")).toHaveCount(3, { timeout: 20_000 });
+  const originals = page.getByText("Original files (2)");
+  await originals.click();
+  const { readFile } = await import("node:fs/promises");
+  const take = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Brief.pdf" }).click();
+  expect(await readFile(await (await take).path())).toEqual(pdfBytes);
+  await page.screenshot({
+    path: "output/playwright/originals.png",
+    animations: "disabled",
+  });
+  await originals.click();
   await content.fill("New revision");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.getByTitle("Version history").click();

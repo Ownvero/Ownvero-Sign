@@ -1,4 +1,5 @@
 import { payments, stripeEvents } from "./payments.js";
+import { imports } from "./imports.js";
 import { intelligence } from "./intelligence.js";
 import { lifecycle } from "./lifecycle.js";
 import { verificationMaterial } from "./evidence.js";
@@ -278,6 +279,7 @@ app.post(
   }),
 );
 app.use("/api/public", limit("public", 10));
+imports(app);
 distribution(app);
 intelligence(app);
 lifecycle(app);

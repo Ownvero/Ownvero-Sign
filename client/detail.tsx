@@ -29,6 +29,7 @@ import {
 import { Timeline } from "./workspace";
 import { Pages } from "./pages";
 import { sha256 } from "./download";
+import { Originals } from "./imports";
 export function TermsForm({
   terms,
   update,
@@ -157,6 +158,7 @@ export function Detail({ data, doc: d, open, start, refresh }: DocumentProps) {
         </article>
         <aside>
           <VStack gap={4}>
+            {editable && <Originals id={d.id} />}
             {d.delegation && editable && (
               <article className="recipient">
                 <h2>Review delegation</h2>

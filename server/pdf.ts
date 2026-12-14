@@ -18,7 +18,7 @@ import { imageLoader } from "./pdf-images.js";
 
 type Composition = Pick<
   Draft,
-  "body" | "title" | "header" | "footer" | "images"
+  "body" | "title" | "header" | "footer" | "images" | "pageSizes"
 >;
 const margin = sheet.margin;
 const maxPages = 100;
@@ -133,7 +133,16 @@ export async function render(
       const asset = await image(draft.images[Number(graphic[2])]);
       if (graphic[1] === "page") {
         checkPage();
-        const { width, height } = asset.scaleToFit(sheet.height, sheet.height);
+        const size = draft.pageSizes?.[graphic[2]];
+        const { width, height } =
+          size ?? asset.scaleToFit(sheet.height, sheet.height);
+        if (
+          size &&
+          Math.abs(asset.width / asset.height / (width / height) - 1) > 0.015
+        )
+          throw new RangeError(
+            "Import this page again to match its original dimensions.",
+          );
         if (Math.min(width, height) < 150)
           throw new RangeError("The page is too narrow to use as a document.");
         doc

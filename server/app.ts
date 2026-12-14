@@ -6,6 +6,7 @@ import { verificationMaterial } from "./evidence.js";
 import { enabledPolicies } from "./assurance.js";
 import { resolve } from "node:path";
 import { oidc } from "./oidc.js";
+import { catalogue } from "./catalogue.js";
 import { create, version } from "./drafts.js";
 import { distribution, formLink } from "./distribution.js";
 import { mailboxes, mailAvailable } from "./mailboxes.js";
@@ -131,6 +132,7 @@ authentication(app);
 payments(app);
 mailboxes(app);
 oidc(app);
+app.get("/api/v1/documents", catalogue);
 app.get(
   "/api/workspace",
   member("read", async (db, u, req) => {

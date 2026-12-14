@@ -115,3 +115,15 @@ Verify the signed receipt offline using a separately authenticated Ed25519 publi
 ```sh
 node dist/scripts/verify.js --receipt trusted-key.pem pactora-receipt.json signed-agreement.pdf
 ```
+## Paged document catalogue
+
+Use `GET /api/v1/documents` with a valid workspace session or a service key with read or draft scope. Status-only credentials cannot list the workspace. The result contains `documents` and `nextCursor`. Each row exposes id, title, status, revision, updated, owner name and terms. These are private business records. The projection omits document bodies, audit histories, signing credentials and PDF bytes.
+
+| Query | Accepted value |
+|---|---|
+| q | Up to 150 characters. PostgreSQL simple full-text matching requires all words in title or body. This endpoint does not perform substring or metadata searches. |
+| status | Exact document status. Omit to include all statuses. |
+| limit | 1 through 100. Default 50. |
+| cursor | The last response’s nextCursor, with unchanged q and status. A null nextCursor marks the end. |
+
+Pages sort by the exact PostgreSQL update timestamp and document UUID in descending order. A signed cursor binds the workspace, search and status. An invalid cursor returns 400. Every request rechecks current access. Concurrent updates can move records across pages. Refresh from the first page to reconcile changes. Use the snapshot backup route for a consistent historical export.

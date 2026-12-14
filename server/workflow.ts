@@ -1,4 +1,9 @@
 import { enforceApprovalPolicy } from "./policies.js";
+import {
+  activateRetrieval,
+  recoverDecision,
+  retrievalKey,
+} from "./receipts.js";
 import { checkPolicy, authenticateMember } from "./assurance.js";
 import { create } from "./drafts.js";
 import { mailAvailable } from "./mailboxes.js";
@@ -263,6 +268,8 @@ async function recipient(
   action: string,
   body: Record<string, unknown>,
 ) {
+  if (action === "receipt" || action === "retrieve")
+    return recoverDecision(db, body.retrieval, action === "retrieve");
   if (action === "copy") {
     const ticket = z
       .string()
@@ -357,6 +364,7 @@ async function recipient(
   await verifyDecisions(db, d, all);
   if (action === "open")
     return {
+      retrieval: retrievalKey(nonce),
       factor: typeof factor === "string" ? factor : undefined,
       name: p.name,
       title: compile(d.draft).title,
@@ -438,9 +446,16 @@ async function recipient(
   await validateMark(mark);
   const answers = await validateAnswers(d, r.idx, body.answers);
   const at = new Date();
+  const { retrieval, hash, binding } = activateRetrieval(
+    nonce,
+    body.retrieval,
+    d,
+    r.idx,
+    at,
+  );
   await db.query(
-    "update decisions set mark=$2,answers=$3,at=$4,nonce=null,otp=null,code=null where nonce=$1",
-    [nonce, mark, answers, at],
+    "update decisions set mark=$2,answers=$3,at=$4,nonce=null,otp=null,code=null,retrieval_hash=$5,retrieval_tag=$6 where nonce=$1",
+    [nonce, mark, answers, at, hash, binding],
   );
   const chain = await log(
     db,
@@ -475,7 +490,7 @@ async function recipient(
       d.id,
       sha(download),
     ]);
-    return { status: "Completed", download, fingerprint };
+    return { status: "Completed", download, fingerprint, retrieval };
   } else if (
     p.role === "approver" &&
     d.draft.parties[next[0]].role !== "approver"
@@ -498,7 +513,7 @@ async function recipient(
         d.draft.title + " is ready to send.",
       );
   } else await activate(db, d);
-  return { status: "Recorded" };
+  return { status: "Recorded", retrieval };
 }
 export function workflow(app: Express) {
   app.post(

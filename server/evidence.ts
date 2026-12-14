@@ -141,6 +141,7 @@ export async function verifyDecisions(
       409,
     );
   }
+  return recorded;
 }
 
 export const verificationKey = () => signingKey().publicKey;

@@ -45,6 +45,7 @@ import { Detail } from "./detail";
 const Signing = lazy(async () => ({
   default: (await import("./sign")).Signing,
 }));
+const RecoverCopy=lazy(async()=>({default:(await import("./receipt")).RecoverCopy}));
 import { draftSchema, type Dashboard, type RecordView } from "../shared/model";
 const nav = [
   ["Home", House],
@@ -328,6 +329,7 @@ function App() {
       location.pathname !== "/embed" &&
       section !== "sign" &&
       section !== "negotiate" &&
+      section !== "receipt" &&
       section !== "form"
     )
       void refresh();
@@ -352,6 +354,8 @@ function App() {
       <article className="pact" data-mode={dark ? "dark" : "light"}>
         {section === "negotiate" ? (
           <GuestDiscussion key={id} token={id} />
+        ):section === "receipt" ? (
+          <RecoverCopy />
         ) : section === "form" ? (
           <StartForm key={id} token={id} />
         ) : section === "sign" ? (

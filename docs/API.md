@@ -48,7 +48,7 @@ Every new signing request requires a client-computed SHA-256 of the PDF presente
 
 **Upgrade**. Reusable forms published before this check lack a publication commitment. Before upgrading, identify these forms and arrange for an editor to review, republish and redistribute each link. They fail closed. Individually issued requests are separate. A public form exposes the personalised preview to anyone with the form link before any email challenge. Use it only for material intended to be public.
 
-When POST /api/recipient/act completes the agreement, the response includes a download ticket and fingerprint. POST /api/recipient/copy with the ticket in the JSON body redeems it exactly once for the final PDF. The server keeps a digest of this random credential and checks the ten-minute deadline on redemption. Spent and expired tickets return 410. Never add tickets to URLs, browser storage or logs. The reviewer and earlier signers receive no ticket. Delivery by email relies on the configured mail service.
+When POST /api/recipient/act completes the agreement, the response includes a download ticket and fingerprint. POST /api/recipient/copy with the ticket in the JSON body redeems it exactly once for the final PDF. The server keeps a digest of this random credential and checks the ten-minute deadline on redemption. Spent and expired tickets return 410. Never add tickets to URLs, browser storage or logs. Delivery by email relies on the configured mail service. The independent retrieval key described below works for every recorded approver, witness and signer.
 
 ## Verify an evidence export
 
@@ -97,3 +97,21 @@ Choose the policy in **Recipients** before locking. An operator may set a comma-
 The access method appears in the signed history. Private delivery still relies on mailbox security and the operator. Administrators with infrastructure or mail transport access may be able to inspect messages. None of these policies verifies real-world identity.
 
 For the member policy, `recipient/challenge` indicates `authenticator`. Send a fresh code as `authenticator` to `recipient/open` with the other required challenges. Pass the returned `factor` with the original credentials on subsequent actions, including reading the PDF. It is bound to the current signing link, enrolled factor, member and frozen commitment, and expires after ten minutes. A workspace session or a previously consumed TOTP cannot substitute. Reopen the signing link with a fresh code after expiry. Six failed attempts require a replacement link.
+
+
+## Participant receipts and download recovery
+
+**Keep the retrieval key private.** It is a bearer credential for the participant’s signed decision receipt and the final PDF. It cannot approve or sign a document. The PDF will include agreement content and the other participants’ signatures. Avoid shared computers and shared download folders.
+
+The signing page offers **Protect against an interrupted connection**. Save the key before submitting or from the success page. After a lost response, use **Check an interrupted submission** on the same page or open the installation’s `/#/receipt` address and select the saved file. The key is sent only to the originating installation in a JSON request. It does not appear in a URL or browser storage. If both the key and the original page are lost, contact the sender for a completed copy. No keys are issued retroactively.
+
+1. `POST /api/recipient/open` offers a random `retrieval` value bound to the active link. Pass it in `recipient/act` to activate it in the same transaction as the decision. A successful response includes the activated key. Older clients that omit this field receive a fresh key with the response. Only the submitted or newly issued key works.
+2. `POST /api/recipient/receipt` with `{ "retrieval": "..." }` returns a personalised Ed25519-signed JSON receipt. It records the decision and consent. A pending receipt has no completed file hash. Retrieve a new receipt once everyone has signed.
+3. `POST /api/recipient/retrieve` takes the same JSON and returns the completed PDF. A pending request returns 409. Retry interrupted downloads using the same key and compare the bytes with the signed final digest.
+4. Keys stop working on expiry, void or decline. After completion, access lasts for up to 30 days. Member-policy retrieval also requires an active enrolled member record. Suspended accounts cannot retrieve while suspended. The server stores a hash and a keyed binding to the participant, frozen commitment, decision time and exact consent wording.
+
+Verify the signed receipt offline using a separately authenticated Ed25519 public key or its SHA-256 SPKI fingerprint. Include the signed PDF to check its digest against the receipt. The installation signature attests to the recorded decision. It does not provide independent identity assurance or a trusted timestamp.
+
+```sh
+node dist/scripts/verify.js --receipt trusted-key.pem pactora-receipt.json signed-agreement.pdf
+```

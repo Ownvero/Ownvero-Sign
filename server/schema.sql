@@ -123,3 +123,6 @@ create table if not exists negotiation_rooms(
   expires timestamptz not null default clock_timestamp()+interval '7 days', closed timestamptz
 );
 create index if not exists open_discussions on negotiation_rooms(doc,revision) where closed is null;
+alter table decisions add column if not exists retrieval_hash text;
+alter table decisions add column if not exists retrieval_tag text;
+create unique index if not exists participant_retrieval on decisions(retrieval_hash) where retrieval_hash is not null;

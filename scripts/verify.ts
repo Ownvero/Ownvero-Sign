@@ -10,11 +10,7 @@ interface Proof {
 }
 const hash = (data: string | Buffer) =>
   createHash("sha256").update(data).digest("hex");
-export function verifyPackage(
-  proof: Proof,
-  expectedKey: string,
-  files: Record<"source" | "final" | "certificate", Buffer>,
-) {
+function authenticate(proof: Proof, expectedKey: string) {
   assert(
     proof.publicKey.startsWith("-----BEGIN PUBLIC KEY-----") &&
       proof.publicKey.length <= 128,
@@ -40,7 +36,36 @@ export function verifyPackage(
     ),
     "Invalid evidence signature",
   );
-  const record = JSON.parse(proof.payload);
+  return { pin, record: JSON.parse(proof.payload) };
+}
+export function verifyReceipt(
+  proof: Proof,
+  expectedKey: string,
+  final?: Buffer,
+) {
+  const { pin, record } = authenticate(proof, expectedKey);
+  assert.equal(record.type, "PACTORA/decision/v1");
+  if (final)
+    assert.equal(
+      hash(final),
+      record.final,
+      "Signed PDF does not match receipt",
+    );
+  return {
+    pin,
+    id: record.id,
+    role: record.role,
+    at: record.at,
+    source: record.source,
+    final: record.final,
+  };
+}
+export function verifyPackage(
+  proof: Proof,
+  expectedKey: string,
+  files: Record<"source" | "final" | "certificate", Buffer>,
+) {
+  const { pin, record } = authenticate(proof, expectedKey);
   for (const [name, buffer] of Object.entries(files))
     assert.equal(hash(buffer), record[name], name + " hash mismatch");
   let prev = "";
@@ -66,6 +91,20 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   const [key, proof, source, final, cert] = process.argv.slice(2);
+  if (key === "--receipt") {
+    assert(
+      proof && source,
+      "Usage: node dist/scripts/verify.js --receipt trusted-key.pem|sha256:HEX receipt.json [final.pdf]",
+    );
+    console.log(
+      verifyReceipt(
+        JSON.parse(readFileSync(source, "utf8")),
+        proof.startsWith("sha256:") ? proof : readFileSync(proof, "utf8"),
+        final ? readFileSync(final) : undefined,
+      ),
+    );
+    process.exit(0);
+  }
   assert(
     cert,
     "Usage: node dist/scripts/verify.js trusted-key.pem|sha256:HEX proof.json source.pdf final.pdf certificate.pdf",

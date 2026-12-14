@@ -4,10 +4,11 @@ import { CheckCircle2, Download, LockKeyhole } from "lucide-react";
 import { consent, type Field } from "../shared/model";
 import { Brand, Primary, Input, api, request, Select, useAction } from "./ui";
 import { imageFile, Pages } from "./pages";
-import { saveFile, sha256 } from "./download";
+import { PrivateKey, DecisionFiles } from "./receipt";
+import { sha256 } from "./download";
 import { requiredAnswers } from "../shared/readiness";
 interface Receipt {
-  download?: string;
+  retrieval: string;
   fingerprint?: string;
 }
 function jump(id: string) {
@@ -23,6 +24,7 @@ interface Challenge {
   authenticator: boolean;
 }
 interface Review {
+  retrieval: string;
   factor?: string;
   name: string;
   role: string;
@@ -97,7 +99,6 @@ export function Signing({ token }: { token: string }) {
     [info, show] = useState<Review>(),
     [done, finish] = useState(""),
     [copy, receipt] = useState<Receipt>(),
-    [saved, savedCopy] = useState(false),
     [ready, pages] = useState(0);
   const [mark, sign] = useState(""),
     [mode, select] = useState("Type"),
@@ -167,41 +168,13 @@ export function Signing({ token }: { token: string }) {
         <section className="success">
           <CheckCircle2 />
           <h1>{done}</h1>
-          {copy?.download && !saved ? (
-            <VStack gap={4}>
-              <p>
-                Everyone has signed. Your one-time download is available for ten
-                minutes. Save it before you leave this page.
-              </p>
-              {error}
-              <Primary
-                label="Save signed PDF"
-                busy={busy}
-                action={() =>
-                  void run(async () => {
-                    const blob = await (
-                      await request("recipient/copy", { ticket: copy.download })
-                    ).blob();
-                    if (
-                      (await sha256(await blob.arrayBuffer())) !==
-                      copy.fingerprint
-                    )
-                      throw Error(
-                        "This copy failed its integrity check. Ask the sender for a new one.",
-                      );
-                    saveFile(blob, "signed-agreement.pdf");
-                    savedCopy(true);
-                    receipt(undefined);
-                  })
-                }
-              />
-              <small>If the download fails, ask the sender for a copy.</small>
-            </VStack>
+          {copy ? (
+            <DecisionFiles
+              retrieval={copy.retrieval}
+              fingerprint={copy.fingerprint}
+            />
           ) : (
-            <>
-              {saved && <output>Signed copy saved</output>}
-              <p>You can close this window.</p>
-            </>
+            <p>You can close this window.</p>
           )}
         </section>
       ) : !info ? (
@@ -459,6 +432,26 @@ export function Signing({ token }: { token: string }) {
                 {consent}
               </label>
               {error}
+              {error && (
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await api("recipient/receipt", {
+                        retrieval: info.retrieval,
+                      });
+                      receipt({ retrieval: info.retrieval });
+                      finish(
+                        review ? "Approval recorded" : "Signature recorded",
+                      );
+                    })
+                  }
+                >
+                  Check an interrupted submission
+                </button>
+              )}
               <Primary
                 label={review ? "Approve document" : "Sign document"}
                 disabled={!ready || remaining > 0}
@@ -468,6 +461,7 @@ export function Signing({ token }: { token: string }) {
                     const result = await api<Receipt>("recipient/act", {
                       ...credentials,
                       digest: info.digest,
+                      retrieval: info.retrieval,
                       mark,
                       consent,
                       answers: Object.fromEntries(
@@ -498,6 +492,14 @@ export function Signing({ token }: { token: string }) {
               >
                 Decline
               </button>
+              <details>
+                <summary>Protect against an interrupted connection</summary>
+                <p>
+                  Save this key before submitting. It activates only when your
+                  decision is recorded.
+                </p>
+                <PrivateKey retrieval={info.retrieval} />
+              </details>
               {info.role === "signer" && (
                 <details>
                   <summary>Propose another signer</summary>

@@ -1,4 +1,5 @@
 import { intelligence } from "./intelligence.js";
+import { lifecycle } from "./lifecycle.js";
 import { verificationKey } from "./evidence.js";
 import { resolve } from "node:path";
 import { oidc } from "./oidc.js";
@@ -275,6 +276,7 @@ app.post(
 app.use("/api/public", limit(10));
 distribution(app);
 intelligence(app);
+lifecycle(app);
 workflow(app);
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });

@@ -39,3 +39,13 @@ alter table members add column if not exists factor_expires timestamptz;
 create table if not exists recovery_codes(member uuid not null references members on delete cascade,hashed text not null,primary key(member,hashed));
 alter table jobs add column if not exists authority text;
 create table if not exists copy_grants(hashed text primary key,doc uuid not null references docs on delete cascade,expires timestamptz not null default clock_timestamp()+interval '10 minutes');
+
+create table if not exists contract_requests(
+  id uuid primary key default gen_random_uuid(), org uuid not null references spaces,
+  requester uuid not null references members, title text not null, terms jsonb not null,
+  brief text not null, created timestamptz not null default clock_timestamp(),
+  reviewer uuid references members, reviewed timestamptz, reason text,
+  doc uuid unique references docs on delete cascade,
+  check (doc is null or reason is null)
+);
+create index if not exists intake_workspace on contract_requests(org, created desc);

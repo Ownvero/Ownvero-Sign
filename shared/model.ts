@@ -48,6 +48,8 @@ const fieldSchema = z
 export type Field = z.infer<typeof fieldSchema>;
 const money = z.string().regex(/^\d{1,10}(\.\d{1,2})?$/);
 export const termsSchema = z.strictObject({
+  department: z.string().trim().max(80).optional(),
+  risk: z.enum(["", "Low", "Medium", "High"]).optional(),
   counterparty: z.string().max(140),
   kind: z.string().max(80),
   value: money.or(z.literal("")),

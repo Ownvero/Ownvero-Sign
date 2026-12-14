@@ -38,6 +38,7 @@ export function TermsForm({
         [
           ["counterparty", "Counterparty"],
           ["kind", "Contract type"],
+          ["department", "Department"],
           ["effective", "Effective date"],
           ["end", "End date"],
           ["value", "Contract value"],
@@ -57,7 +58,7 @@ export function TermsForm({
           }
           min={0}
           step={field === "value" ? ".01" : undefined}
-          value={terms[field]}
+          value={terms[field] ?? ""}
           onChange={(e) =>
             update({
               ...terms,
@@ -67,6 +68,12 @@ export function TermsForm({
           }
         />
       ))}
+      <Select
+        label="Risk assessment"
+        options={[["", "Unassessed"], "Low", "Medium", "High"]}
+        value={terms.risk ?? ""}
+        onChange={(risk) => update({ ...terms, risk: risk as Terms["risk"] })}
+      />
       <Select
         label="Currency"
         value={terms.currency}

@@ -4,67 +4,15 @@ import { compile, type Draft } from "../shared/model.js";
 import { member } from "./auth.js";
 import { check, one, Problem, sha } from "./db.js";
 
-function lines(body: string) {
-  return body
-    .split(/\r?\n/)
-    .map((s, i) => ({ source: s.trim(), line: i + 1 }))
-    .filter((r) => r.source && !/^\[(image|page):\d+\]$|^---$/.test(r.source));
-}
-const months =
-  "january february march april may june july august september october november december".split(
-    " ",
-  );
-const date = z.iso.date();
-export function extract(body: string) {
-  return lines(body).flatMap((row) => {
-    const dates = new Set<string>();
-    for (const match of row.source.matchAll(
-      /\b(\d{4}-\d{2}-\d{2})\b|\b(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/gi,
-    )) {
-      const iso =
-        match[1] ||
-        [
-          match[4],
-          String(months.indexOf(match[3].toLowerCase()) + 1).padStart(2, "0"),
-          match[2].padStart(2, "0"),
-        ].join("-");
-      if (date.safeParse(iso).success) dates.add(iso);
-    }
-    const obligation =
-      /\b(must|shall|required to|agrees to|undertakes to|is due|obliged to)\b/i.test(
-        row.source,
-      );
-    if (obligation && !dates.size) dates.add("");
-    return [...dates].map((due) => ({
-      ...row,
-      due,
-      kind: obligation ? "Obligation" : "Date",
-    }));
-  });
-}
-export function findLines(body: string, query: string) {
-  const term = query.toLowerCase().trim();
-  return term
-    ? lines(body).filter((r) => r.source.toLowerCase().includes(term))
-    : [];
-}
-export function compare(previous: string, current: string) {
-  function difference(a: string, b: string) {
-    const counts = new Map<string, number>();
-    for (const { source } of lines(b))
-      counts.set(source, (counts.get(source) || 0) + 1);
-    return lines(a).filter(({ source }) => {
-      const n = counts.get(source) || 0;
-      if (n) counts.set(source, n - 1);
-      return !n;
-    });
-  }
-  return {
-    added: difference(current, previous),
-    removed: difference(previous, current),
-  };
-}
-
+import { lines, extract, compare, findLines } from "./analysis.js";
+export {
+  extract,
+  compare,
+  findLines,
+  analyse,
+  ask,
+  type Rule,
+} from "./analysis.js";
 export function modelConfig() {
   const {
     INTELLIGENCE_URL: url,

@@ -370,7 +370,11 @@ export function authentication(app: Express) {
         const key = random();
         await db.query(
           "insert into api_keys(hashed,member,scope) values($1,$2,$3)",
-          [sha(key), u.id, z.enum(["read", "draft"]).parse(req.body.scope)],
+          [
+            sha(key),
+            u.id,
+            z.enum(["status", "read", "draft"]).parse(req.body.scope),
+          ],
         );
         return { key };
       }
@@ -395,6 +399,24 @@ export function respond(res: Response, data: unknown) {
   }
   return res.json(data);
 }
+function serviceScope(method: string, path: string) {
+  if (
+    method === "POST" &&
+    (path === "/api/documents" || path === "/api/v1/documents")
+  )
+    return "draft";
+  if (method !== "GET") return "";
+  if (/^\/api\/v1\/documents\/[\w-]+\/status$/.test(path)) return "status";
+  if (
+    path === "/api/v1/documents" ||
+    /^\/api\/(workspace|documents\/[\w-]+(\/file\/(final|certificate|proof))?)$/.test(
+      path,
+    )
+  )
+    return "read";
+  return "";
+}
+
 export function member(
   level: "read" | "edit" | "owner",
   fn: (db: DB, u: User, req: Request) => Promise<unknown>,
@@ -406,15 +428,7 @@ export function member(
         check(bearer, "Invalid service key", 401);
       let u: User;
       if (bearer) {
-        const scope =
-          req.path === "/api/documents" && req.method === "POST"
-            ? "draft"
-            : req.method === "GET" &&
-                /^\/api\/(workspace|documents\/[\w-]+(\/file\/(final|certificate|proof))?)$/.test(
-                  req.path,
-                )
-              ? "read"
-              : "";
+        const scope = serviceScope(req.method, req.path);
         check(scope);
         const service = await one(
           db,
@@ -422,7 +436,11 @@ export function member(
           [sha(bearer)],
         );
         check(service, "Invalid service key", 401);
-        check(scope === "read" || service.scope === "draft");
+        check(
+          service.scope === "draft" ||
+            (service.scope === "read" && scope !== "draft") ||
+            (service.scope === "status" && scope === "status"),
+        );
         u = await one<User>(db, memberSQL + "where m.id=$1", [service.member]);
       } else {
         const row = await one(

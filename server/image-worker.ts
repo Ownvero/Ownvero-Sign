@@ -33,14 +33,12 @@ async function decode() {
   )
     throw Error();
   const bound = signature ? 1024 : 2600;
-  decoder
-    .autoOrient()
-    .resize({
-      width: bound,
-      height: bound,
-      fit: "inside",
-      withoutEnlargement: true,
-    });
+  decoder.autoOrient().resize({
+    width: bound,
+    height: bound,
+    fit: "inside",
+    withoutEnlargement: true,
+  });
   if (signature) {
     const ink = await decoder
       .clone()
@@ -61,9 +59,11 @@ async function decode() {
 
 // V8 heap flags do not cover native allocations. This sampled RSS guard
 // complements the independent parent deadline and explicit pixel bounds.
-setInterval(() => {
-  if (process.memoryUsage.rss() > 256 * 1024 * 1024) process.exit(1);
-}, 40).unref();
+// Linux uses a kernel address-space limit, with no /proc in the namespace.
+if (process.platform !== "linux")
+  setInterval(() => {
+    if (process.memoryUsage.rss() > 256 * 1024 * 1024) process.exit(1);
+  }, 40).unref();
 decode().catch(() => {
   process.exitCode = 1;
 });

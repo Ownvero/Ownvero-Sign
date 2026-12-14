@@ -23,16 +23,39 @@ services:
       retries: 15
       start_period: 10s
 
+  parser:
+    build: .
+    command: ["node","dist/server/parser-service.js"]
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    volumes: [parser-socket:/app/run]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD","node","-e","require('node:net').connect('/app/run/parser.sock').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
   app:
     build: .
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
+      parser:
+        condition: service_healthy
+    volumes: [parser-socket:/app/run:ro]
     networks: [private, outbound]
     ports:
       - "127.0.0.1:4317:4317"
     environment:
+      PARSER_SIDECAR: "true"
       DATABASE_URL: postgresql://pactora:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@db:5432/pactora
       SECRET: ${SECRET:?Set a stable 32-byte hex secret}
       ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:?Set a dedicated encryption key. See docs/KEYS.md before upgrading}
@@ -71,6 +94,7 @@ networks:
     internal: true
   outbound:
 volumes:
+  parser-socket:
   database:
 configs:
   database_role:

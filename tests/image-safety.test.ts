@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
@@ -128,3 +129,46 @@ test("a saturated queue drops expired requests before they can launch", async (t
   await Promise.all(active);
   assert.equal(ran, false);
 });
+
+test(
+  "Linux parser cannot reach the host listener or read the host workspace even without Node permissions",
+  { skip: process.platform !== "linux" },
+  async (t) => {
+    const { createServer } = await import("node:net");
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { resolve } = await import("node:path");
+    const { linuxParser, workerOptions } = await import("../server/parser.js");
+    const server = createServer((socket) => socket.end()).listen(
+      0,
+      "127.0.0.1",
+    );
+    t.after(() => {
+      server.close();
+    });
+    await once(server, "listening");
+    const address = server.address();
+    assert(address && typeof address === "object");
+    const folder = await mkdtemp(resolve(tmpdir(), "pactora-"));
+    t.after(() => rm(folder, { recursive: true, force: true }));
+    const probe = resolve(folder, "check.mjs");
+    await writeFile(
+      probe,
+      `import {connect} from "node:net";
+    import {existsSync} from "node:fs";
+    if(existsSync(${JSON.stringify(resolve("README.md"))})||existsSync("/proc/1/environ"))process.exit(1);
+    connect(${address.port},"127.0.0.1").on("connect",()=>process.exit(1)).on("error",()=>console.log("isolated"));`,
+    );
+    const { command, args } = linuxParser(probe, "document");
+    const { stdout } = await promisify(execFile)(
+      command,
+      args.filter(
+        (arg) => !arg.startsWith("--allow-") && arg !== "--permission",
+      ),
+      workerOptions(),
+    );
+    assert.equal(stdout.toString().trim(), "isolated");
+  },
+);

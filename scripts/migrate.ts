@@ -1,5 +1,7 @@
-import { readFile, realpath, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { fileReader, sorted, checkChain } from "./legacy-source.js";
+import { stageWorkspace, selectionSchema } from "./legacy-workspace.js";
+import { readFile, realpath } from "node:fs/promises";
+import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
 import { z } from "zod";
@@ -19,57 +21,14 @@ const optionsSchema = z.object({
   owner: z.uuid(),
   root: z.string().min(1),
   apply: z.boolean().optional(),
+  workspace: z.boolean().optional(),
+  reviewed: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+  selection: selectionSchema.optional(),
 });
-type Options = z.infer<typeof optionsSchema>;
-
-function sorted(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(sorted).join(",")}]`;
-  return `{${Object.entries(value)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([k, v]) => `${JSON.stringify(k)}:${sorted(v)}`)
-    .join(",")}}`;
-}
-
-// Match the V1.2 event format, including its camel-case property names and integer times.
-function checkChain(events: pg.QueryResultRow[]) {
-  let previous: string | null = null,
-    position = 0,
-    unchained = 0;
-  for (const row of events) {
-    if (
-      row.sequence === null &&
-      row.row_hash === null &&
-      row.prev_hash === null
-    ) {
-      unchained++;
-      continue;
-    }
-    const fields = {
-      actorEmail: row.actor_email,
-      actorType: row.actor_type,
-      createdAt: Number(row.created_at),
-      envelopeId: row.envelope_id,
-      event: row.event,
-      id: row.id,
-      ipAddress: row.ip_address,
-      metadata: row.metadata,
-      sequence: row.sequence,
-      userAgent: row.user_agent,
-    };
-    const digest = sha(`${previous ?? ""}\n${sorted(fields)}`);
-    if (
-      row.sequence !== ++position ||
-      row.prev_hash !== previous ||
-      row.row_hash !== digest
-    )
-      throw new Error("V1 event chain mismatch");
-    previous = digest;
-  }
-  if (!events.some((e) => e.event === "completed"))
-    throw new Error("Missing completion event");
-  return { head: previous, chained: position, unchained };
-}
+type Options = z.input<typeof optionsSchema>;
 
 async function snapshot(v1: pg.Client, env: pg.QueryResultRow, root: string) {
   const id = env.id;
@@ -112,41 +71,7 @@ async function snapshot(v1: pg.Client, env: pg.QueryResultRow, root: string) {
     "select id,certificate_pem,created_at,retired_at from seal_keys where organization_id=$1 order by id",
     [env.organization_id],
   );
-  const files = new Map<string, { bytes: Buffer; sha: string }>();
-  let total = 0;
-  const read = async (key: string, hash?: string) => {
-    const parts = key?.split("/");
-    if (
-      !parts ||
-      parts.some(
-        (part) => !part || part === "." || part === ".." || part.includes("\\"),
-      )
-    )
-      throw new Error("Invalid legacy path");
-    const index = parts[0] === "orgs" ? 2 : 0;
-    if (
-      (index && parts[1] !== env.organization_id) ||
-      parts[index] !== "users" ||
-      parts[index + 2] !== "envelopes" ||
-      parts[index + 3] !== id
-    )
-      throw new Error("Cross-tenant or mismatched file path");
-    const path = join(root, key);
-    if ((await realpath(path)) !== path)
-      throw new Error("Refusing a symlink in legacy storage");
-    const details = await stat(path);
-    if (!details.isFile() || details.size > 128 * 1024 * 1024)
-      throw new Error("Unsupported legacy object size or file type");
-    total += details.size;
-    if (total > 256 * 1024 * 1024)
-      throw new Error("Legacy envelope exceeds archive memory limit");
-    const bytes = await readFile(path);
-    const digest = sha(bytes);
-    if (hash !== undefined && digest !== hash)
-      throw new Error("V1 file hash mismatch");
-    files.set(key, { bytes, sha: digest });
-    return bytes;
-  };
+  const { files, read } = fileReader(root, env);
   if (
     !env.completed_at ||
     !env.signed_pdf_sha256 ||
@@ -217,9 +142,12 @@ export async function migrate(input: Options) {
     throw new Error("Source and target databases must be separate");
   const root = await realpath(resolve(config.root));
   const v1 = new pg.Client({ connectionString: config.source }),
-    v2 = new pg.Client({ connectionString: config.target });
+    targetPool = new pg.Pool({ connectionString: config.target, max: 1 });
+  let connection: pg.PoolClient | undefined;
   const report = {
     dryRun: !config.apply,
+    workspace: undefined as
+      Awaited<ReturnType<typeof stageWorkspace>> | undefined,
     inserted: 0,
     existing: 0,
     files: 0,
@@ -232,15 +160,28 @@ export async function migrate(input: Options) {
   try {
     await v1.connect();
     await v1.query("begin isolation level repeatable read read only");
-    await v2.connect();
+    await v1.query("set local search_path=pg_catalog,public");
+    await v1.query("set local time zone 'UTC'");
+    await v1.query("select set_config('app.current_organization_id',$1,true)", [
+      sourceOrg,
+    ]);
+    const v2 = await targetPool.connect();
+    connection = v2;
+    const sourceMarker = (
+      await v2.query("select to_regclass('public.envelopes') as v1")
+    ).rows[0];
+    if (sourceMarker.v1)
+      throw new Error("Target contains V1 tables. Use a separate V2 database.");
     await v2.query("begin");
+    await v2.query("set local time zone 'UTC'");
+    await v2.query("set local search_path=public");
     await v2.query("select pg_advisory_xact_lock(hashtextextended($1,23))", [
       org,
     ]);
     if (
       !(
         await v2.query(
-          "select id from members where org=$1 and id=$2 and role='owner' for share",
+          "select id from members where org=$1 and id=$2 and role='owner' and not suspended for share",
           [org, owner],
         )
       ).rowCount
@@ -361,12 +302,23 @@ export async function migrate(input: Options) {
     }
     if (report.inserted + report.existing !== ids.size)
       throw new Error("Record count mismatch");
+    if (config.workspace) {
+      report.workspace = await stageWorkspace(
+        v1,
+        v2,
+        { ...config, root },
+        records,
+        report.receipts,
+      );
+    } else if (config.reviewed || config.selection)
+      throw new Error("Workspace review requires --workspace");
     await v1.query("rollback");
     await v2.query(config.apply ? "commit" : "rollback");
     return report;
   } finally {
     // A disconnected transaction is rolled back, including any partially inserted envelope.
-    await Promise.allSettled([v1.end(), v2.end()]);
+    connection?.release(true);
+    await Promise.allSettled([v1.end(), targetPool.end()]);
   }
 }
 if (
@@ -385,6 +337,9 @@ if (
     throw new Error(
       "Set V1_URL, V1_ORG, V1_STORAGE, DATABASE_URL, V2_ORG and V2_OWNER",
     );
+  const args = process.argv.slice(2);
+  if (args.some((flag) => flag !== "--workspace" && flag !== "--apply"))
+    throw new Error("Usage: scripts/migrate.ts [--workspace] [--apply]");
   console.log(
     JSON.stringify(
       await migrate({
@@ -394,7 +349,12 @@ if (
         target,
         org,
         owner,
-        apply: process.argv[2] === "--apply",
+        apply: args.includes("--apply"),
+        workspace: args.includes("--workspace"),
+        reviewed: process.env.V1_REVIEWED_SHA256,
+        selection: process.env.V1_SELECTION
+          ? JSON.parse(await readFile(process.env.V1_SELECTION, "utf8"))
+          : undefined,
       }),
       null,
       2,

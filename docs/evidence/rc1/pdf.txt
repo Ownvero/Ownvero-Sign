@@ -1,0 +1,20 @@
+source.pdf: OK
+final.pdf: OK
+certificate.pdf: OK
+{
+  pin: 'sha256:1d952e3ceeeb5f46609873328daad8d55b31afc9f16aa490a5da118a7622bce3',
+  id: '49aee3be-2367-4779-bf92-f0646d306ba4',
+  sha256: 'b7d3f21b0e6c1291739c1fb3d0f3907759fd169502e23c7ebccdde7a0c875b5a',
+  events: 10,
+  chain: 'ce88b3234f7ecd8b1a70188133abd5bdee9e852960de575f2e367d36ba9aadd4'
+}
+pyhanko/sign/signers/pdf_cms.py:20: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import DSAPrivateKey
+final.pdf INTACT:TRUSTED,UNTOUCHED
+certificate.pdf INTACT:TRUSTED,UNTOUCHED
+2 source pages 01
+Design services agreement
+Project scope
+Design and deliver the visual identity for a new gallery.
+Fee
+GBP 4,200 on delivery.

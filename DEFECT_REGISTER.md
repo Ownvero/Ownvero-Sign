@@ -2,7 +2,7 @@
 
 ## Open gates · 14 December 2026 · 2.0.0-rc.1
 
-**R01–R04 remain P0 blockers for external use or customer cutover.** R05–R12 and R14 are P1 issues. Each needs engineering work, target verification or an explicitly narrowed release scope. R13 is a quality issue. The entries below track the implementation through [e8f504b](https://github.com/kierantrestain/PACTORA/tree/e8f504be87f32a8e440cd05f6577b33dc395d56a). The [build report](FINAL_BUILD_REPORT.md) records the actual test runs.
+**R01–R04 remain P0 blockers for external use or customer cutover.** R05–R12 and R14 are P1 issues. Each needs engineering work, target verification or an explicitly narrowed release scope. R13 is a quality issue. The entries below track the implementation through [8459354](https://github.com/kierantrestain/PACTORA/tree/8459354a7a340556b1306638dc451c5cd02781ff). The [build report](FINAL_BUILD_REPORT.md) records the actual test runs.
 
 | ID | Priority | Change since alpha.2 | Evidence still needed |
 |---|---|---|---|

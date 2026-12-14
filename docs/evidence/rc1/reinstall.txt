@@ -1,0 +1,14 @@
+database.dump: OK
+manifest.tsv: OK
+Restored and verified row counts and SHA-256 digests for all public tables.
+Loaded image: pactora:rc1
+Loaded image: pactora-postgres:17-rc1
+ Container pactora-package-db-1  Healthy
+ Container pactora-package-parser-1  Healthy
+ Container pactora-package-parser-1  Healthy
+ Container pactora-package-db-1  Healthy
+ Container pactora-package-app-1  Healthy
+{"ok":true}{"setup":true}Browser notice matches source
+app healthy
+db healthy
+parser healthy

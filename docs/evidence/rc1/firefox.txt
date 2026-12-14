@@ -1,0 +1,22 @@
+waiting for server to start.... done
+server started
+{"ok":true}
+Running 11 tests using 1 worker
+
+(node:52496) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+  ✓   1 [firefox] › tests/distribution.spec.ts:5:1 › personalised batch previews, public form review, interrupted signature and cross-device receipt (22.7s)
+  ✓   2 [firefox] › tests/intelligence.spec.ts:4:1 › question a prepared document, compare wording and publish a review rule (7.0s)
+  ✓   3 [firefox] › tests/journey.spec.ts:4:1 › owner creates, requests approval and sends, separate browsers review and sign, owner renews (40.1s)
+  ✓   4 [firefox] › tests/journey.spec.ts:245:1 › import PDF pages and DOCX text, rotate, reorder, save and recover a previous revision (30.7s)
+  ✓   5 [firefox] › tests/journey.spec.ts:323:1 › title variables and keyboard block arrangement survive refresh (21.5s)
+  ✓   6 [firefox] › tests/journey.spec.ts:376:1 › an independent account signs by link without sender access, and suspended staff lose their sessions (25.5s)
+Guided draft to manual signing link (automated ms) 20308
+  ✓   7 [firefox] › tests/journey.spec.ts:461:1 › guided preparation connects the brief, recipient and price to an editable agreement (23.5s)
+  ✓   8 [firefox] › tests/journey.spec.ts:519:1 › owner enables two-step sign-in and consumes a recovery code in a new browser (18.5s)
+  ✓   9 [firefox] › tests/lifecycle.spec.ts:4:1 › request, guest redline, policy review, signature and linked renewal (48.1s)
+  ✓  10 [firefox] › tests/studio.spec.ts:3:1 › edit blocks directly, name a revision, change the document theme and use keyboard navigation (11.4s)
+  ✓  11 [firefox] › tests/templates.spec.ts:5:1 › a studio reviews a quotation and opens a priced draft without sending (10.4s)
+
+  11 passed (4.4m)

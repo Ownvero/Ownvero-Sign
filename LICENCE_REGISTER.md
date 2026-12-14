@@ -45,3 +45,7 @@ Platform, optional dependency selection, package contents and notice changes can
 ## Remaining distribution gates
 
 Before wider distribution, reconcile the source inventory against each actual archive, web bundle and image. Include Node, PostgreSQL, operating system libraries, architecture-specific binaries and any separately supplied viewers, fonts or tools. This npm report cannot attest to container contents. Collect missing notices and any required source or source offers, then obtain independent licence and branding review of the exact deliverables.
+
+## Runtime inventory for this candidate
+
+The generated [npm CycloneDX document](sbom.cdx.json) lists 331 installed components on the build platform. The [AMD64 app and parser](docs/evidence/rc1/application.cdx.json) and [database](docs/evidence/rc1/postgres.cdx.json) inventories contain 450 and 46 component records respectively, including operating-system packages. These counts have different scopes and can overlap. The application runs on distroless Node 24, and the database derives from the official PostgreSQL 17 Alpine image. Preserve applicable image and package notices and review the layers, source offers, native libraries, fonts and licence obligations before any redistribution. The image archive is restricted to this engineering evaluation pending that review.

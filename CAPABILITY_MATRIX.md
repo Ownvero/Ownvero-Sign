@@ -2,7 +2,7 @@
 
 ## 14 December 2026 · 2.0.0-rc.1 engineering scope
 
-This section covers the implementation through [e8f504b](https://github.com/kierantrestain/PACTORA/tree/e8f504be87f32a8e440cd05f6577b33dc395d56a). The links identify code and regression cases. See [the build report](FINAL_BUILD_REPORT.md) for the tested revision, executed checks and deployment limits. [Open defects](DEFECT_REGISTER.md) govern release decisions. No independent legal, provider, migration or commercial approval is implied.
+This section covers the implementation through [8459354](https://github.com/kierantrestain/PACTORA/tree/8459354a7a340556b1306638dc451c5cd02781ff). The links identify code and regression cases. See [the build report](FINAL_BUILD_REPORT.md) for the tested revision, executed checks and deployment limits. [Open defects](DEFECT_REGISTER.md) govern release decisions. No independent legal, provider, migration or commercial approval is implied.
 
 The [recovery record](BUILD_PROGRESS.md) covers the unchanged alpha.2 baseline at `e1a4144`, including 64 passing checks, independent PDF verification and 27 restored tables. Those totals belong to the historical schema.
 

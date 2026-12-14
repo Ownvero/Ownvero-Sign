@@ -57,3 +57,18 @@ Application [b312ac1](https://github.com/kierantrestain/PACTORA/commit/b312ac1a1
 The [worker probe](docs/evidence/rc1/worker.mjs) created twenty due obligations in the disposable benchmark workspace. A single worker tick swept tasks, attempted delivery to a loopback SMTP server and cleared the twenty payloads after successful acceptance in [3,571 ms](docs/evidence/rc1/worker.json), or 5.6 messages per second for that burst. This sample used the first integrated fixture and the same worker code. Run the probe once with `node docs/evidence/rc1/worker.mjs` after the database suite using the same isolated environment. Tick cadence, provider throttling, attachment costs and retries can substantially reduce sustained throughput. SMTP acceptance provides no delivery confirmation.
 
 The initial client JavaScript file measured 777.21 kB, 247.57 kB compressed by the bundler. The PDF viewer chunk was 450.84 kB and the separate PDF worker was about 1.27 MB. Further splitting and real-device interaction measurements remain open.
+
+## Guided preparation and restore
+
+The browser timer starts immediately before opening **Guide me through it**. It includes scripted entry of signer, organisation, payment terms, project and fee, a screenshot, opening the draft, checking the review and recipient, locking the PDF and observing the manual signing link. The timer excludes setup, recipient delivery and human reading or decision time.
+
+| Run | Elapsed |
+|---|---:|
+| [Chromium](docs/evidence/rc1/chromium.txt) | 5.356 s |
+| [Firefox](docs/evidence/rc1/firefox.txt) | 20.308 s |
+| [WebKit](docs/evidence/rc1/webkit.txt) | 17.904 s |
+| [Chromium against Compose](docs/evidence/rc1/compose.txt) | 6.994 s |
+
+Each is a single automation observation under changing host load. They cannot establish that ordinary users meet the two-minute target.
+
+An [encrypted backup](docs/evidence/rc1/restore.txt) of the Firefox fixture took 3.725 s. Its archive occupied 10,550,055 bytes as measured by GNU du -sb. Restore and table reconciliation took 3.644 s on the same host. The fixture held 37 tables and 16 documents, including four completed agreements. The independent application pass then verified 71 events, two originals, five decisions and four evidence packages. A [second recovery](docs/evidence/rc1/rollback.txt) excluded a post-snapshot schema marker. These checks establish no production recovery time or recovery point objective.

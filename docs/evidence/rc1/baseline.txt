@@ -1,0 +1,128 @@
+Recovered alpha.2 baseline at e1a4144
+
+> pactora@2.0.0-alpha.2 test
+> tsx --test tests/*.test.ts
+
+✔ the agreement calendar uses signed terms, includes open tasks only for visible records and subtracts calendar days across leap day (12.849838ms)
+✔ zero notice produces one expiry, invalid dates are ignored and DST has no effect (0.378676ms)
+✔ month pages start on Monday, align leap days, cross year boundaries and reject impossible months (1.528503ms)
+✔ iCalendar export uses date-only entries, folds Unicode safely, escapes text and omits assignee addresses (2.105268ms)
+✔ approval gates parallel signing and later witnesses, copy never signs (3.266801ms)
+✔ round each line tax half-up in pennies, honour deselection and use literal substitutions (9.593059ms)
+✔ frame permission is restricted to the embedded route and configured origin (2015.659108ms)
+✔ rejects trailing bytes after the image and accepts an ordinary PNG afterwards (402.084526ms)
+✔ native decoding runs in a separate process without inherited environment and strips image metadata (392.625138ms)
+✔ at most two decoder jobs run at once and excessive pending uploads fail promptly (2.47045ms)
+✔ animated, oversize, mismatched, truncated and corrupt images fail safely (807.775692ms)
+✔ a saturated queue drops expired requests before they can launch (8.171357ms)
+✔ offline review retains source references and rejects impossible dates (4.654668ms)
+✔ only configured endpoints receive individually authorised requests, and every finding cites existing source text (54.484767ms)
+✔ workspace review is read-only, scoped and rejects unsolicited model calls (290.695417ms)
+✔ the launcher creates one private installation, keeps existing keys and refuses unsafe or missing files (32.700116ms)
+✔ only loopback port numbers can be selected, with no shell or database overrides (5.778114ms)
+✔ setup code is never added to redirected output or shown for a configured workspace (0.452562ms)
+✔ OAuth URL binds S256 to the verifier and requests delegated send only (3.331259ms)
+✔ MIME mail is encoded for each API and failed submissions are not acknowledged (56.130816ms)
+✔ owner OAuth state is browser bound, one-use and tenant scoped. Refresh tokens rotate and disconnect clears local authority (464.860364ms)
+✔ only an explicitly configured HTTPS issuer is accepted (1.777629ms)
+✔ local signed OIDC responses require deliberate linking, signed tokens and a separate local factor (3317.636939ms)
+✔ the same multilingual text, table and explicit break produce the same two review pages (1035.128041ms)
+✔ an imported page keeps its landscape ratio and stays separate from following body text (683.948359ms)
+✔ invalid images and unsupported characters fail explicitly (717.133615ms)
+✔ completion appends marks and produces a certificate without altering the frozen original (1284.255421ms)
+✔ real PDF byte ranges authenticate with an ephemeral operator key and fail after a byte changes (1797.043558ms)
+✔ signature validation accepts supported scripts and rejects invalid input before recording a decision (221.043195ms)
+✔ empty or transparent signature images are rejected (220.447509ms)
+✔ the scheduled worker rejects missing or incorrect credentials before touching PostgreSQL (1439.979291ms)
+✔ the platform maps API, worker, embedded page and health to the same packaged runtime (16.97201ms)
+✔ a single send review includes missing values, field collisions, invalid terms and repeated addresses (14.951994ms)
+✔ review detects a tracked value that differs from one-off pricing and reassesses after changes (2.214239ms)
+✔ work queue prioritises overdue tasks, approval release, then renewals and pending drafts (1.089098ms)
+✔ conditional recipient progress follows required answers and never counts a signature as a separate text input (0.453029ms)
+✔ restoring a changed amount preserves a separate change and rejects stale comparisons (5.583849ms)
+✔ exact whitespace, Unicode, insertions and deletions reconstruct both versions (6.59211ms)
+✔ 80k repeated content stays bounded, with isolated edits at opposite ends and an explicit block for large rewrites (39.65347ms)
+✔ partial restore cannot exceed the draft size (0.460942ms)
+✔ authenticate raw webhook bytes and reject tampering and stale or future attempts (13.662105ms)
+ℹ tests 41
+ℹ suites 0
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10308.893786
+
+> pactora@2.0.0-alpha.2 test:db
+> tsx --test tests/*.integration.ts
+
+render 10 pages [840,707,643] ms
+search 100 drafts [31,25,12,23,24,22,11,15,9,8] ms
+batch 10 [5119] ms
+8 concurrent signatures including finalisation [1103] ms
+✔ production HTTP benchmark on a fresh synthetic workspace (12380.452761ms)
+✔ setup is single use under contention, invitations stay independent and account controls are scoped (4098.265456ms)
+✔ only workspace owners can change access, revoke sessions and restore membership (3411.587466ms)
+✔ reject cross-origin JSON mutations and throttle repeated login attempts (149.347704ms)
+✔ v1.2.0 migration reconciles exact PDFs, preserves its audit chain, limits tenants and detects drift (4009.553536ms)
+✔ real local SMTP, transient failure, worker crash lease, OTP and completed copy (5860.881729ms)
+✔ isolate organisations and reject stale autosaves or anonymous reads (915.303992ms)
+✔ freeze, approve, send, sign concurrently, reject replay and renew without changing PDF (2219.242107ms)
+✔ workspace invitations, restricted viewers, access codes, rotation, decline and tampered file (1145.699048ms)
+✔ bulk signing creates distinct envelopes exactly once and supports a revocable reusable form (2057.028892ms)
+✔ an altered previous signature prevents completion (876.231855ms)
+✔ legal hold prevails over a scheduled erasure and only the owner can schedule (391.651423ms)
+✔ read-only keys cannot send, service key writes are idempotent, expired links cannot be used (714.274472ms)
+✔ a delegate gets a fresh request only with all required approvals and original consent (692.070371ms)
+✔ offline verifier checks the expected key, certificate, source and completed bytes (1755.621491ms)
+✔ field values must belong to the active recipient, attachments are recoverable and tenant isolated (2561.808107ms)
+✔ signed webhook retries reach a durable inbox once, even when acknowledgement is lost (739.961265ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26170.504434
+{"ok":true}
+Running 6 tests using 1 worker
+
+(node:3831) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/journey.spec.ts:4:1 › owner creates, requests approval and sends, separate browsers review and sign, owner renews (22.7s)
+  ✓  2 tests/journey.spec.ts:245:1 › import PDF pages and DOCX text, rotate, reorder, save and recover a previous revision (10.4s)
+  ✓  3 tests/journey.spec.ts:310:1 › title variables and keyboard block arrangement survive refresh (12.7s)
+  ✓  4 tests/journey.spec.ts:363:1 › an independent account signs by link without sender access, and suspended staff lose their sessions (15.3s)
+  ✓  5 tests/journey.spec.ts:438:1 › guided preparation connects the brief, recipient and price to an editable agreement (9.0s)
+  ✓  6 tests/journey.spec.ts:484:1 › owner enables two-step sign-in and consumes a recovery code in a new browser (10.3s)
+
+  6 passed (1.4m)
+Restored and verified row counts and SHA-256 digests for all public tables.
+api_keys	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+assets	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+copy_grants	1	ce5dab18ad221c6dcecd9c1b9bc307806c7a565a38f9136edabad1b643dbdcf5
+decisions	3	7c2fdff166e2ed94a0d70a03298c3150c0a8fee63a36dc1f7f32e298f819cb17
+delegation	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+docs	6	df51847123efd0e23cb90c1be757d84c29eb11f7ade2437ad323556d0586b558
+erasures	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+events	26	09a5e51e2130aafaf29f4ac28b87eace09de7ae933996bded7d8de9610e7a8a9
+forms	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+invites	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+jobs	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+legacy_archive	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+legacy_files	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+mailbox_states	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+mailboxes	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+member_events	1	8f9202eb0ea81e30bb941fd9188fc33187f2212709e04fe6727a4edc6cddc74d
+members	8	78edf9d716300f4d32398fd3bdaed88e4186abdfa3cb1c6db603e1d4f7918bb1
+oidc_factors	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+oidc_links	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+oidc_states	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+pactora_schema	1	e401bb60faacfa92d0b65f3d09d79205f891f97e6fec01a064059b81609e80c0
+recovery_codes	7	c0062b4c3b9734cfe8883cfd754f7b7812475b084c3fc484aec73e8d5d8ddf03
+requests	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+sessions	7	8f83cb9ec2ba5ba80b2b4a06fbc1225c3f212e191510c9dba4b128e4b3ad4b9e
+spaces	7	5517abab4bcb5664d71c80e45fe888c11cd45f2531364d6e1d24913dd88da0af
+tasks	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+versions	15	2105fcbe14837df5a555e80a8c9fa3603019ff8bdb689e9e0229b08764bd8276

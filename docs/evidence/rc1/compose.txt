@@ -1,0 +1,24 @@
+Max file size             0                    0                    bytes
+Max core file size        0                    0                    bytes
+Max open files            128                  128                  files
+Max address space         3221225472           3221225472           bytes
+{"ok":true}
+uid 1000 [ 'lo' ]
+memory.max 17179869184
+
+pids.max max
+
+cpu.max 400000 100000
+
+uid=70(postgres) gid=70(postgres) groups=70(postgres),70(postgres)
+
+Running 2 tests using 1 worker
+
+(node:61982) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+  ✓  1 [chromium] › tests/journey.spec.ts:245:1 › import PDF pages and DOCX text, rotate, reorder, save and recover a previous revision (18.4s)
+Guided draft to manual signing link (automated ms) 6994
+  ✓  2 [chromium] › tests/journey.spec.ts:461:1 › guided preparation connects the brief, recipient and price to an editable agreement (8.0s)
+
+  2 passed (27.9s)

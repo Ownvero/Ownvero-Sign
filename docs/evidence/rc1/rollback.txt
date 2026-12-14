@@ -1,0 +1,4 @@
+Restore refused a populated database.
+"Authenticated backup and reconciled all public tables."
+Fresh target omits the post-backup rehearsal marker.
+{"documents":16,"originals":2,"events":71,"decisions":5,"packages":4,"legacy":0,"credentials":1,"queuedPayloads":0,"rewrapped":0}

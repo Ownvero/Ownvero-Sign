@@ -1,0 +1,5 @@
+Created .env. Restrict access to this account and back it up securely. Read SETUP_KEY privately during onboarding.
+An environment file already exists. Its keys have been preserved.
+.env: OK
+{"ok":true}{"setup":true}
+{"ok":true}{"setup":true}

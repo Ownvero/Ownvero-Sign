@@ -1,0 +1,24 @@
+
+real	0m3.725s
+user	0m1.824s
+sys	0m0.506s
+Backup signer verified independently using OpenSSL
+"Authenticated backup and reconciled all public tables."
+
+real	0m3.644s
+user	0m0.477s
+sys	0m0.438s
+ tables
+--------
+     37
+(1 row)
+
+   status    | count
+-------------+-------
+ Completed   |     4
+ Draft       |     9
+ In progress |     3
+(3 rows)
+
+10550055
+{"documents":16,"originals":2,"events":71,"decisions":5,"packages":4,"legacy":0,"credentials":1,"queuedPayloads":0,"rewrapped":0}

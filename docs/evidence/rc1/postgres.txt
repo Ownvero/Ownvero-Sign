@@ -1,0 +1,62 @@
+
+> pactora@2.0.0-rc.1 test:db
+> tsx --test tests/*.integration.ts
+
+✔ v1 service status isolates tenants and requires intact completed evidence (10542.189802ms)
+✔ SDK retries only by explicit key, and stdio tools can read only allowed statuses (2286.993583ms)
+✔ an operator can disallow handoff and require separate access codes for every participant (8467.191121ms)
+✔ private delivery cannot fall back to sender handoff on an offline installation (3745.810731ms)
+✔ scheduling requires a future time, private delivery and available mail (3898.923095ms)
+✔ concurrent limits span separate database connections without storing client addresses (178.720453ms)
+✔ ownership transfer needs a fresh second factor and a local editor, revokes access and records both changes (11808.249704ms)
+✔ lost password recovery requires both factors, consumes a code once and invalidates sessions (4907.649329ms)
+render 10 pages [1594,2587,2091] ms
+search 100 drafts [67,20,45,41,9,11,21,11,36,38] ms
+batch 10 [8639] ms
+8 concurrent signatures including finalisation [3222] ms
+✔ production HTTP benchmark on a fresh synthetic workspace (37059.120826ms)
+✔ setup is single use under contention, invitations stay independent and account controls are scoped (11472.003895ms)
+✔ bounded catalogue keeps microsecond ties and binds search cursors to a tenant and filter (3438.095321ms)
+✔ source bytes outlive edits, stay private and are authenticated before release (9081.437344ms)
+✔ protected PDFs and tracked Office edits stay intact, damaged uploads do not become originals (8095.404427ms)
+✔ requests stay in the workspace and can become a single draft only after editorial review (3527.533295ms)
+✔ workspace approval binds reviewer, rule, revision, routing and reviewed PDF, including release (10023.309603ms)
+✔ portfolio review rejects stale or cross-workspace changes. Changes leave signed bytes intact (9702.843105ms)
+✔ negotiation guests see only a selected passage and cannot edit, vote or revive a superseded room (5130.944006ms)
+✔ restoring an editor does not restore guest access they previously created (4253.65459ms)
+✔ only workspace owners can change access, revoke sessions and restore membership (7159.611183ms)
+✔ reject cross-origin JSON mutations and throttle repeated login attempts (336.476541ms)
+✔ v1.2.0 migration reconciles exact PDFs, preserves its audit chain, limits tenants and detects drift (12237.133846ms)
+✔ recurring obligations create one dated successor and escalation recipients must be active members (6276.411207ms)
+✔ a signed agreement is unpaid until a verified matching Checkout event, including duplicate and refund ordering (12930.803339ms)
+✔ every signer can recover a separate signed receipt and resume a lost final download, without replaying authority (8876.151072ms)
+✔ void revokes earlier retrieval credentials (2832.621442ms)
+✔ offline recovery checks credentials and rewraps atomically only on the named, drained database (2113.427809ms)
+✔ missing sender review cannot issue a signing credential (6593.090032ms)
+✔ all recipient previews must match, including retries, or the entire batch rolls back (8727.586658ms)
+✔ publication and personalised form requests require distinct reviewed copies, closing a form revokes outstanding previews (8511.167063ms)
+▶ real local SMTP, transient failure, worker crash lease, OTP and completed copy
+  ✔ private delivery hides sender links and requires mailbox access, including personal forms (6087.157702ms)
+  ✔ member signing requires a separate enrolled TOTP and rejects replay and suspension (10721.955916ms)
+  ✔ scheduled delivery withholds grants, respects void and dispatches once across competing workers (8852.070011ms)
+✔ real local SMTP, transient failure, worker crash lease, OTP and completed copy (43800.330546ms)
+✔ workspace rehearsal preserves live V1 authority, scopes staging, binds review and rejects drift (13801.911886ms)
+✔ isolate organisations and reject stale autosaves or anonymous reads (4395.128102ms)
+✔ freeze, approve, send, sign concurrently, reject replay and renew without changing PDF (10822.729754ms)
+✔ workspace invitations, restricted viewers, access codes, rotation, decline and tampered file (4021.858123ms)
+✔ bulk signing creates distinct envelopes exactly once and supports a revocable reusable form (8339.714336ms)
+✔ an altered previous signature prevents completion (3411.323997ms)
+✔ legal hold prevails over a scheduled erasure and only the owner can schedule (708.249793ms)
+✔ read-only keys cannot send, service key writes are idempotent, expired links cannot be used (2420.907744ms)
+✔ a delegate gets a fresh request only with all required approvals and original consent (3157.546059ms)
+✔ offline verifier checks the expected key, certificate, source and completed bytes (5612.331476ms)
+✔ field values must belong to the active recipient, attachments are recoverable and tenant isolated (7470.548886ms)
+✔ signed webhook retries reach a durable inbox once, even when acknowledgement is lost (2086.413857ms)
+ℹ tests 45
+ℹ suites 0
+ℹ pass 45
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 166383.008374

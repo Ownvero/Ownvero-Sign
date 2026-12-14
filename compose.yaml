@@ -41,7 +41,7 @@ services:
     cpus: 2
     pids_limit: 128
     ulimits:
-      as: 1610612736
+      as: 3221225472
       core: 0
       fsize: 0
       nofile: 128

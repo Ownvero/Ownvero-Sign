@@ -18,6 +18,7 @@ import {
   memberSQL,
   one,
   origin,
+  Problem,
   password,
   random,
   sha,
@@ -160,6 +161,40 @@ export function authentication(app: Express) {
       })
       .json({ ok: true });
   });
+  app.post("/api/recover", async (req, res) => {
+    const input = authSchema
+      .extend({
+        code: z.string().regex(/^\d{6}$/),
+        recovery: z.string().min(20).max(40),
+      })
+      .strict()
+      .parse(req.body);
+    await tx(async (db) => {
+      const user = await one(
+        db,
+        "select id,mfa from members where email=$1 and not suspended for update",
+        [input.email],
+      );
+      const denied =
+        "Check your recovery details and use a new authenticator code.";
+      check(user?.mfa, denied, 401);
+      try {
+        // Verify the high-entropy code first. A short TOTP alone is never a reset credential.
+        await recover(db, user.id, input.recovery);
+        await verify(db, user.id, input.email, user.mfa, input.code);
+      } catch (error) {
+        if (error instanceof Problem && error.status === 401)
+          throw new Problem(401, denied);
+        throw error;
+      }
+      await db.query(
+        "update members set password=$1,pending=null,factor_expires=null where id=$2",
+        [await password(input.password), user.id],
+      );
+      await db.query("delete from api_keys where member=$1", [user.id]);
+    });
+    res.json({ ok: true });
+  });
   app.post("/api/logout", async (req, res) => {
     await tx((db) =>
       db.query("delete from sessions where hashed=$1", [session(req)]),
@@ -236,6 +271,53 @@ export function authentication(app: Express) {
         return { recovery: await newCodes(db, u.id) };
       }
       check(u.role === "owner");
+      if (action === "transfer") {
+        const input = z
+          .strictObject({
+            member: z.uuid(),
+            code: z.string().regex(/^\d{6}$/),
+            password: z.string().max(256),
+          })
+          .parse(req.body);
+        await passwordCheck(db, u.id, input.password);
+        const current = await one(
+          db,
+          "select mfa from members where id=$1 and role='owner' and not suspended",
+          [u.id],
+        );
+        check(
+          current?.mfa,
+          "Enable two-step sign-in before transferring ownership.",
+        );
+        await verify(db, u.id, u.email, current.mfa, input.code);
+        const next = await one(
+          db,
+          "select id from members where org=$1 and id=$2 and role='editor' and mfa is not null and not suspended for update",
+          [u.org, input.member],
+        );
+        check(next, "Choose an active editor with two-step sign-in.", 404);
+        const ids = [u.id, next.id];
+        await db.query(
+          "update members set role=case when id=$1 then 'owner' else 'editor' end where id=any($2::uuid[])",
+          [next.id, ids],
+        );
+        for (const table of [
+          "api_keys",
+          "oidc_factors",
+          "oidc_states",
+          "sessions",
+        ])
+          await db.query(
+            "delete from " + table + " where member=any($1::uuid[])",
+            [ids],
+          );
+        await db.query("delete from invites where org=$1", [u.org]);
+        await db.query(
+          "insert into member_events(org,actor,subject,access) values($1,$2,$2,'editor'),($1,$2,$3,'owner')",
+          [u.org, u.id, next.id],
+        );
+        return {};
+      }
       if (action === "member") {
         const { member: subject, access } = z
           .strictObject({

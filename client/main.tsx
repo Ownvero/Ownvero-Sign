@@ -59,6 +59,7 @@ const nav = [
 ] as const;
 function Login({ refresh }: { refresh: () => Promise<void> }) {
   const [mode, change] = useState("Sign in"),
+    [reset, resetDone] = useState(false),
     [state, loaded] = useState<{ setup: boolean }>(),
     [failed, offline] = useState(false),
     [visible, reveal] = useState(false),
@@ -90,6 +91,13 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
             e.preventDefault();
             const fields = Object.fromEntries(new FormData(e.currentTarget));
             void run(async () => {
+              if (mode === "Recover password") {
+                await api("recover", fields);
+                resetDone(true);
+                change("Sign in");
+                reveal(false);
+                return;
+              }
               await api(mode === "Sign in" ? "login" : "setup", fields);
               await refresh();
             });
@@ -107,12 +115,16 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
             )}
             <p>
               {mode === "Sign in"
-                ? "Access your agreement workspace."
-                : mode === "Join workspace"
-                  ? "Use the invitation from your workspace owner."
-                  : "You’ll be the owner. Use the setup key shown in your terminal or provided by your administrator."}
+                ? reset
+                  ? "Password changed. Sign in with your new password and the next authenticator code."
+                  : "Access your agreement workspace."
+                : mode === "Recover password"
+                  ? "Use an unused recovery code and a current authenticator code. This signs out all sessions and revokes your service keys."
+                  : mode === "Join workspace"
+                    ? "Use the invitation from your workspace owner."
+                    : "You’ll be the owner. Use the setup key shown in your terminal or provided by your administrator."}
             </p>
-            {mode !== "Sign in" && (
+            {(mode === "Set up workspace" || mode === "Join workspace") && (
               <Input label="Full name" name="name" required />
             )}
             {mode === "Set up workspace" && (
@@ -126,7 +138,7 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
               autoComplete="email"
             />
             <Input
-              label="Password"
+              label={mode === "Recover password" ? "New password" : "Password"}
               name="password"
               type={visible ? "text" : "password"}
               minLength={12}
@@ -153,6 +165,24 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
                   autoComplete="one-time-code"
                 />
               </details>
+            ) : mode === "Recover password" ? (
+              <>
+                <Input
+                  label="Recovery code"
+                  name="recovery"
+                  type="password"
+                  autoComplete="off"
+                  required
+                />
+                <Input
+                  label="Authenticator code"
+                  name="code"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  required
+                />
+              </>
             ) : (
               <Input
                 label={
@@ -172,6 +202,18 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
               icon={<ArrowRight />}
             />
             {mode === "Sign in" && <SSOLogin />}
+            {mode === "Sign in" && (
+              <button
+                type="button"
+                className="text"
+                onClick={() => {
+                  change("Recover password");
+                  reveal(false);
+                }}
+              >
+                Recover password
+              </button>
+            )}
             <HStack gap={4}>
               {["Sign in", "Set up workspace", "Join workspace"]
                 .filter(

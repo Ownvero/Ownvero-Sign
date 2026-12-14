@@ -112,6 +112,9 @@ export async function webhook(db: DB, id: string, event: string) {
     );
 }
 async function sweep(db: DB) {
+  await db.query(
+    "delete from rate_windows where bucket in (select bucket from rate_windows where until_at<now() limit 500 for update skip locked)",
+  );
   await db.query("delete from copy_grants where expires<now()");
   await db.query(`with eligible as (
  select d.id from docs d where d.erase_at<=now() and not d.hold and d.parent is null

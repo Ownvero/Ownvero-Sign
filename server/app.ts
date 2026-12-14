@@ -9,7 +9,7 @@ import { mailboxes, mailAvailable } from "./mailboxes.js";
 import { links, workflow } from "./workflow.js";
 import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
-import { rateLimit } from "express-rate-limit";
+import { limit } from "./throttle.js";
 import { z } from "zod";
 import { authentication, member } from "./auth.js";
 import {
@@ -86,23 +86,22 @@ app.use("/api", (req, res, next) => {
       .json({ error: "Invalid request origin or content type" });
   next();
 });
-const limit = (max: number) =>
-  rateLimit({
-    windowMs: 60000,
-    max,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { error: "Too many attempts. Try again shortly." },
-  });
-app.use(
-  ["/api/setup", "/api/login", "/api/settings", "/api/recipient"],
-  limit(50),
-);
-app.use("/api", limit(500));
 app.use(
   [
     "/api/setup",
     "/api/login",
+    "/api/recover",
+    "/api/settings",
+    "/api/recipient",
+  ],
+  limit("auth", 50),
+);
+app.use("/api", limit("api", 500));
+app.use(
+  [
+    "/api/setup",
+    "/api/login",
+    "/api/recover",
     "/api/settings",
     "/api/public",
     "/api/oidc",
@@ -273,7 +272,7 @@ app.post(
     return { revision: revision + 1 };
   }),
 );
-app.use("/api/public", limit(10));
+app.use("/api/public", limit("public", 10));
 distribution(app);
 intelligence(app);
 lifecycle(app);

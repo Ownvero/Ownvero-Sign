@@ -51,3 +51,15 @@ create table if not exists contract_requests(
 create index if not exists intake_workspace on contract_requests(org, created desc);
 alter table forms add column if not exists reviewed text;
 alter table forms add column if not exists binding text;
+
+create table if not exists rate_windows (
+  bucket text primary key, hits int not null, until_at timestamptz not null
+);
+create index if not exists rate_expiry on rate_windows(until_at);
+do $$
+begin
+  if not exists (select from pg_constraint where conrelid='member_events'::regclass and conname='allowed_access') then
+    alter table member_events drop constraint if exists member_events_access_check;
+    alter table member_events add constraint allowed_access check(access in ('owner','editor','viewer','suspended'));
+  end if;
+end $$;

@@ -715,6 +715,76 @@ export function SettingsPanel({ data, refresh }: ViewProps) {
           </section>
         )}
         <Security data={data} refresh={refresh} />
+        {user.role === "owner" && (
+          <details>
+            <summary>Transfer workspace ownership</summary>
+            <p>
+              Choose an active editor. Both accounts need two-step sign-in. You
+              become an editor. Both accounts will sign out and lose their
+              service keys. Pending invitations will close.
+            </p>
+            {user.mfa &&
+            members.some(
+              (m) => m.role === "editor" && !m.suspended && m.mfa,
+            ) ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const fields = Object.fromEntries(
+                    new FormData(e.currentTarget),
+                  );
+                  if (
+                    confirm(
+                      "Transfer ownership and revoke both accounts’ sessions and keys?",
+                    )
+                  )
+                    update("transfer", fields);
+                }}
+              >
+                <VStack gap={3}>
+                  <label className="input">
+                    New owner
+                    <select name="member" required defaultValue="">
+                      <option disabled value="">
+                        Select an editor
+                      </option>
+                      {members
+                        .filter(
+                          (m) => m.role === "editor" && !m.suspended && m.mfa,
+                        )
+                        .map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name} · {m.email}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <Input
+                    name="password"
+                    label="Your current password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                  />
+                  <Input
+                    name="code"
+                    label="Your authenticator code"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    autoComplete="one-time-code"
+                    required
+                  />
+                  <Primary label="Confirm transfer" submit busy={busy} />
+                </VStack>
+              </form>
+            ) : (
+              <p>
+                Enable two-step sign-in for both people before transferring
+                ownership.
+              </p>
+            )}
+          </details>
+        )}
         <button
           type="button"
           className="text"

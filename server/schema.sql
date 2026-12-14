@@ -63,3 +63,17 @@ begin
     alter table member_events add constraint allowed_access check(access in ('owner','editor','viewer','suspended'));
   end if;
 end $$;
+create table if not exists approval_policies(
+  id uuid primary key default gen_random_uuid(), org uuid not null references spaces,
+  reviewer uuid not null references members, criteria jsonb not null,
+  created_by uuid not null references members, created timestamptz not null default clock_timestamp(),
+  retired_by uuid references members, retired timestamptz
+);
+create index if not exists active_policies on approval_policies(org) where retired is null;
+create table if not exists workspace_reviews(
+  doc uuid not null references docs on delete cascade, revision int not null,
+  policy uuid not null references approval_policies, reviewer uuid not null references members,
+  decision text not null check(decision in ('approve','decline')),
+  receipt text not null, reviewed timestamptz not null default clock_timestamp(),
+  primary key(doc, revision, policy)
+);

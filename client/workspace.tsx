@@ -1,3 +1,4 @@
+import { Policies } from "./policies";
 import { Intake } from "./lifecycle";
 import { NextActions, Starter, Welcome } from "./start";
 import { Security } from "./security";
@@ -457,6 +458,9 @@ export function Workspace({
         </section>
       )}
       {section === "Documents" && <Intake data={data} open={open} />}
+      {section === "Approvals" && editable && (
+        <Policies data={data} open={open} />
+      )}
       {showCalendar ? (
         <AgreementCalendar data={data} open={open} />
       ) : (

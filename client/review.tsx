@@ -23,12 +23,14 @@ export function Review({
   draft,
   mail,
   codes,
+  policy,
   back,
   send,
 }: {
   draft: Draft;
   mail: boolean;
   codes: string[];
+  policy?: { title: string; decline: (digest: string) => Promise<void> };
   back: (tab?: DraftIssue["tab"]) => void;
   send: (digest: string) => Promise<void>;
 }) {
@@ -82,7 +84,10 @@ export function Review({
   const blockers = list.filter((m) => m.block);
   return (
     <Dialog
-      title={blockers.length ? "Check your document" : "Review before sending"}
+      title={
+        policy?.title ??
+        (blockers.length ? "Check your document" : "Review before sending")
+      }
       close={() => {
         if (!busy) back();
       }}
@@ -146,6 +151,21 @@ export function Review({
               : ""}
             {draft.fields.length} placed fields · Expires in {draft.days} days
           </p>
+          {policy && (
+            <>
+              <b>Internal review only. No links will be issued.</b>
+              <p>
+                {draft.terms.counterparty} · {draft.terms.kind} ·{" "}
+                {draft.terms.department || "No department"} ·{" "}
+                {draft.terms.risk || "Unassessed"} risk
+              </p>
+              <p>
+                {draft.terms.currency} {draft.terms.value || "—"} ·{" "}
+                {draft.terms.effective || "—"} – {draft.terms.end || "—"}
+              </p>
+              <p>{draft.terms.metadata}</p>
+            </>
+          )}
           {list.map((v) => (
             <button
               className={"review-fix" + (v.block ? " stop" : "")}
@@ -233,16 +253,28 @@ export function Review({
               disabled={busy}
               onClick={() => back()}
             >
-              Keep editing
+              {policy ? "Back to approvals" : "Keep editing"}
             </button>
+            {policy && preview && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={() => void run(() => policy.decline(preview.digest))}
+              >
+                Request changes
+              </button>
+            )}
             {!blockers.length && (
               <Primary
                 label={
-                  approval
-                    ? "Lock and request approval"
-                    : mail
-                      ? "Lock and send"
-                      : "Lock and create links"
+                  policy
+                    ? "Approve version"
+                    : approval
+                      ? "Lock and request approval"
+                      : mail
+                        ? "Lock and send"
+                        : "Lock and create links"
                 }
                 icon={<Send />}
                 busy={busy}

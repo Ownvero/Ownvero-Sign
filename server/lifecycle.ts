@@ -1,3 +1,4 @@
+import { approvalRoutes } from "./policies.js";
 import type { Express } from "express";
 import { z } from "zod";
 import { draftSchema, termsSchema } from "../shared/model.js";
@@ -6,6 +7,7 @@ import { check, log, one, rows } from "./db.js";
 import { create } from "./drafts.js";
 
 export function lifecycle(app: Express) {
+  approvalRoutes(app);
   app.get(
     "/api/intake",
     member("read", (db, u) =>

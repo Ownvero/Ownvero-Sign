@@ -67,3 +67,68 @@ test("requests stay in the workspace and can become a single draft only after ed
     "Replaced",
   );
 });
+test("workspace approval binds reviewer, rule, revision, routing and reviewed PDF, including release", async () => {
+  const owner = await register(),
+    { client: reviewer, user } = await invite(owner, "editor"),
+    { client: viewer } = await invite(owner, "viewer"),
+    other = await register();
+  const draft = draftSchema.parse({
+    title: "Care agreement",
+    body: "Support",
+    parties: [
+      signer,
+      { ...signer, email: "pat@example.org", role: "approver" },
+    ],
+    terms,
+  });
+  const { id } = await owner("documents", { draft }),
+    path = "documents/" + id;
+  const reviewed = sha(await owner("preview", draft));
+  const rule = {
+    name: "Finance check",
+    kind: "service",
+    department: "finance",
+    risk: "Medium",
+    currency: "GBP",
+    minimum: "1000.00",
+    reviewer: user.id,
+  };
+  await reviewer("policies", rule, 403);
+  await other("policies", rule, 400);
+  const { id: policy } = await owner("policies", rule);
+  const decision = { policy, reviewed, revision: 1, decision: "approve" };
+  await owner(path + "/route", { reviewed, revision: 1 }, 409);
+  await owner(path + "/policy", decision, 403);
+  await viewer(path + "/policy", decision, 403);
+  await other(path + "/policy", decision, 404);
+  await reviewer(
+    path + "/policy",
+    { ...decision, reviewed: "a".repeat(64) },
+    409,
+  );
+  await reviewer(path + "/policy", decision);
+  await reviewer(path + "/policy", decision, 409);
+  const changed = {
+    ...draft,
+    parties: [{ ...signer, email: "other@example.org" }, draft.parties[1]],
+  };
+  await owner(path + "/save", { draft: changed, revision: 1 });
+  await owner(path + "/route", { reviewed, revision: 2 }, 409);
+  await reviewer(path + "/policy", decision, 409);
+  await reviewer(path + "/policy", { ...decision, revision: 2 });
+  await owner(path + "/route", { reviewed, revision: 2 });
+  const doc = await owner(path);
+  assert.equal(doc.status, "In review");
+  await browser()("recipient/act", {
+    token: doc.links[0].url.split("/").at(-1),
+    consent,
+    digest: doc.digest,
+    mark: "Pat",
+    answers: {},
+  });
+  await owner("settings/member", { member: user.id, access: "suspended" });
+  await owner(path + "/send", {}, 409);
+  await owner("policies/" + policy + "/retire", {});
+  await owner(path + "/send", {});
+  assert.equal((await owner(path)).status, "In progress");
+});

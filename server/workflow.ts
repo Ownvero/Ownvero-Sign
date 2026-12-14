@@ -1,3 +1,4 @@
+import { enforceApprovalPolicy } from "./policies.js";
 import { create } from "./drafts.js";
 import { mailAvailable } from "./mailboxes.js";
 import { randomInt } from "node:crypto";
@@ -135,6 +136,7 @@ export async function route(db: DB, d: Doc, actor: string, body: unknown) {
     ],
   );
   d.digest = digest;
+  await enforceApprovalPolicy(db, d, digest);
   await log(db, d.id, actor, "Locked", binding);
   if (review) {
     await log(db, d.id, actor, "Review requested", digest);
@@ -604,6 +606,7 @@ export function workflow(app: Express) {
         verifyFiles(d);
         confirmReview(reviewedHash.parse(req.body.reviewed), d.digest);
         await verifyDecisions(db, d, await decisions(db, id));
+        await enforceApprovalPolicy(db, d, d.digest);
         await send(db, d, u.email);
       } else if (action === "void") {
         check(live(d) || d.status === "Approved", "Cannot void", 409);

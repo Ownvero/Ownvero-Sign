@@ -155,6 +155,13 @@ export function analyse(body: string, rules: Rule[]) {
   const found = new Set<string>();
   let truncated = false;
   const add = (list: Finding[], row: Passage, kind: string, value = "") => {
+    if (
+      list.some(
+        (item) =>
+          item.line === row.line && item.kind === kind && item.value === value,
+      )
+    )
+      return;
     if (list.length >= 30) truncated = true;
     else list.push({ ...row, kind, value });
   };

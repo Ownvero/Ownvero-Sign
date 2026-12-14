@@ -42,7 +42,13 @@ const rule = z
   .refine((r) => r.kind !== "flag" || !r.alternative);
 const playbookSchema = z.strictObject({
   version: z.int().min(0),
-  rules: z.array(rule).max(20),
+  rules: z
+    .array(rule)
+    .max(20)
+    .refine(
+      (rs) => new Set(rs.map((r) => r.label.toLowerCase())).size === rs.length,
+      "Use a different name for each rule.",
+    ),
 });
 export type Playbook = { version: number; rules: Rule[] };
 async function latest(db: DB, org: string): Promise<Playbook> {

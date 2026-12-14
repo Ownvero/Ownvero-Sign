@@ -127,8 +127,8 @@ test("workspace approval binds reviewer, rule, revision, routing and reviewed PD
     answers: {},
   });
   await owner("settings/member", { member: user.id, access: "suspended" });
-  await owner(path + "/send", {}, 409);
+  await owner(path + "/send", {reviewed}, 409);
   await owner("policies/" + policy + "/retire", {});
-  await owner(path + "/send", {});
+  await owner(path + "/send", {reviewed});
   assert.equal((await owner(path)).status, "In progress");
 });

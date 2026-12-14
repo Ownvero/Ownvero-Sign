@@ -34,3 +34,6 @@
 
 !api/
 !api/**
+
+!scripts/backup.sh
+!scripts/restore.sh

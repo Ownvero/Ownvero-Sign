@@ -15,10 +15,6 @@ services:
     configs:
       - source: database_role
         target: /docker-entrypoint-initdb.d/10-role.sql
-      - source: backup
-        target: /opt/pactora/backup.sh
-      - source: restore
-        target: /opt/pactora/restore.sh
     networks: [private]
     healthcheck:
       test: ["CMD-SHELL", "PGPASSWORD=\"$${APP_DB_PASSWORD}\" psql -Xw -h 127.0.0.1 -U pactora -d pactora -c 'SELECT 1' >/dev/null"]
@@ -120,7 +116,3 @@ configs:
       \getenv password APP_DB_PASSWORD
       CREATE ROLE pactora LOGIN PASSWORD :'password';
       ALTER DATABASE pactora OWNER TO pactora;
-  backup:
-    file: ./scripts/backup.sh
-  restore:
-    file: ./scripts/restore.sh

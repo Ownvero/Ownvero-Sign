@@ -1,3 +1,4 @@
+import { currencies, precision } from "../shared/model";
 import { useState } from "react";
 import { VStack } from "@astryxdesign/core/Stack";
 import {
@@ -128,7 +129,7 @@ export function Starter({
       });
       if (!result.success)
         throw Error(
-          "Check the names, email and fee. Use up to two decimal places.",
+          "Check the names, email and fee. Use the correct decimal places for this currency.",
         );
       const record = await api<{ id: string }>("documents", {
         draft: result.data,
@@ -238,13 +239,17 @@ export function Starter({
                   label="Project fee (optional)"
                   placeholder="0.00"
                   inputMode="decimal"
-                  pattern="[0-9]{1,10}([.][0-9]{1,2})?"
+                  pattern={
+                    precision(currency)
+                      ? "[0-9]{1,10}([.][0-9]{1," + precision(currency) + "})?"
+                      : "[0-9]{1,10}"
+                  }
                   value={fee}
                   onChange={(e) => quote(e.target.value)}
                 />
                 <Select
                   label="Currency"
-                  options={["GBP", "USD", "EUR", "CAD", "AUD", "INR"]}
+                  options={[...currencies]}
                   value={currency}
                   onChange={pay}
                 />

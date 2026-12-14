@@ -3,7 +3,8 @@ import { z } from "zod";
 import {
   cents,
   compile,
-  price,
+  totals,
+  validAmount,
   termsSchema,
   type Draft,
 } from "../shared/model.js";
@@ -57,11 +58,11 @@ export function applies(c: Criteria, draft: Pick<Draft, "terms" | "lines">) {
   if (c.risk && t.risk && risks.indexOf(t.risk) < risks.indexOf(c.risk))
     return false;
   if (!c.minimum || !t.value || c.currency !== t.currency) return true;
-  const total = lines.reduce(
-    (sum, l) => sum + price(l) * (l.period === "Monthly" ? 12n : 1n),
-    0n,
+  const threshold = cents(c.minimum, t.currency);
+  return (
+    cents(t.value, t.currency) >= threshold ||
+    totals({ terms: t, lines }).firstYear >= threshold
   );
-  return cents(t.value) >= cents(c.minimum) || total >= cents(c.minimum);
 }
 async function rules(db: DB, org: string) {
   // Publication and retirement take an exclusive lock on the same workspace.
@@ -115,6 +116,9 @@ export function approvalRoutes(app: Express) {
     member("owner", async (db, u, req) => {
       const { reviewer, ...rule } = criteria
         .extend({ reviewer: z.uuid() })
+        .refine((r) => !r.minimum || validAmount(r.minimum, r.currency), {
+          message: "Check threshold decimal places.",
+        })
         .parse(req.body);
       await db.query("select id from spaces where id=$1 for update", [u.org]);
       check(

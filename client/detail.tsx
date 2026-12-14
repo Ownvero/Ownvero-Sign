@@ -1,3 +1,4 @@
+import { currencies, precision } from "../shared/model";
 import { ChangeDraft } from "./portfolio";
 import { Verify } from "./verify";
 import { Intelligence } from "./intelligence";
@@ -59,7 +60,9 @@ export function TermsForm({
                 : "text"
           }
           min={0}
-          step={field === "value" ? ".01" : undefined}
+          step={
+            field === "value" ? 10 ** -precision(terms.currency) : undefined
+          }
           value={terms[field] ?? ""}
           onChange={(e) =>
             update({
@@ -79,7 +82,7 @@ export function TermsForm({
       <Select
         label="Currency"
         value={terms.currency}
-        options={["GBP", "USD", "EUR", "INR", "AUD", "CAD"]}
+        options={[...currencies]}
         onChange={(v) => update({ ...terms, currency: v as Terms["currency"] })}
       />
     </section>

@@ -26,19 +26,19 @@ export function issues(
       "Anyone with an unprotected link can act as its recipient. Add an access code for sensitive documents.",
     );
   const active = d.lines.filter((l) => l.included);
-  const total = active.reduce((n, l) => n + price(l), 0n);
+  const total = active.reduce((n, l) => n + price(l, d.terms.currency), 0n);
   if (
     active.length &&
     active.every((l) => l.period === "Once") &&
     d.terms.value &&
-    total !== cents(d.terms.value)
+    total !== cents(d.terms.value, d.terms.currency)
   )
     advise(
       "Pricing",
       "The quote totals " +
         d.terms.currency +
         " " +
-        amount(total) +
+        amount(total, d.terms.currency) +
         ". Your internal agreement value is " +
         d.terms.value +
         ".",

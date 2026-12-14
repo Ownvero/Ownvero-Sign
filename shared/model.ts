@@ -46,19 +46,46 @@ const fieldSchema = z
   })
   .refine((f) => f.x + f.w <= 1.000001 && f.y + f.h <= 1.000001);
 export type Field = z.infer<typeof fieldSchema>;
-const money = z.string().regex(/^\d{1,10}(\.\d{1,2})?$/);
-export const termsSchema = z.strictObject({
-  department: z.string().trim().max(80).optional(),
-  risk: z.enum(["", "Low", "Medium", "High"]).optional(),
-  counterparty: z.string().max(140),
-  kind: z.string().max(80),
-  value: money.or(z.literal("")),
-  currency: z.enum(["GBP", "EUR", "USD", "CAD", "AUD", "INR"]),
-  effective: z.iso.date().or(z.literal("")),
-  end: z.iso.date().or(z.literal("")),
-  notice: z.int().min(0).max(3650),
-  metadata: z.string().max(3000),
-});
+export const currencies = [
+  "GBP",
+  "EUR",
+  "USD",
+  "CAD",
+  "AUD",
+  "INR",
+  "CHF",
+  "NZD",
+  "JPY",
+  "KWD",
+] as const;
+type Currency = (typeof currencies)[number];
+export function precision(currency: string) {
+  return currency === "JPY" ? 0 : currency === "KWD" ? 3 : 2;
+}
+const money = z.string().regex(/^\d{1,10}(\.\d{1,3})?$/);
+export function validAmount(value: string, currency: string) {
+  return (
+    money.safeParse(value).success &&
+    (value.split(".")[1]?.length ?? 0) <= precision(currency)
+  );
+}
+export const termsSchema = z
+  .strictObject({
+    department: z.string().trim().max(80).optional(),
+    risk: z.enum(["", "Low", "Medium", "High"]).optional(),
+    counterparty: z.string().max(140),
+    kind: z.string().max(80),
+    value: money.or(z.literal("")),
+    currency: z.enum(currencies),
+    effective: z.iso.date().or(z.literal("")),
+    end: z.iso.date().or(z.literal("")),
+    notice: z.int().min(0).max(3650),
+    metadata: z.string().max(3000),
+  })
+  .refine((t) => !t.value || validAmount(t.value, t.currency), {
+    path: ["value"],
+    message: "Check the precision of the agreement value for this currency.",
+  });
 export const emptyTerms: Terms = {
   counterparty: "",
   kind: "",
@@ -80,44 +107,76 @@ export const lineSchema = z.strictObject({
   included: z.boolean(),
 });
 export type Line = z.infer<typeof lineSchema>;
-export const draftSchema = z.strictObject({
-  title: z.string().trim().min(1).max(140),
-  body: z.string().max(80000).default(""),
-  header: z.string().max(120).default(""),
-  footer: z.string().max(120).default(""),
-  images: z
-    .array(
-      z
-        .string()
-        .max(6000000)
-        .regex(/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/]+=*$/),
-    )
-    .max(60)
-    .default([]),
-  parties: z.array(partySchema).max(30).default([]),
-  fields: z.array(fieldSchema).max(100).default([]),
-  variables: z
-    .record(z.string().regex(/^[a-zA-Z]\w{0,39}$/), z.string().max(200))
-    .default({}),
-  lines: z.array(lineSchema).max(60).default([]),
-  terms: termsSchema.default(emptyTerms),
-  days: z.int().min(1).max(365).default(30),
-  remind: z.int().min(0).max(90).default(0),
-  note: z.string().max(600).default(""),
-});
+export const draftSchema = z
+  .strictObject({
+    title: z.string().trim().min(1).max(140),
+    body: z.string().max(80000).default(""),
+    header: z.string().max(120).default(""),
+    footer: z.string().max(120).default(""),
+    images: z
+      .array(
+        z
+          .string()
+          .max(6000000)
+          .regex(/^data:image\/(png|jpeg);base64,[a-zA-Z0-9+/]+=*$/),
+      )
+      .max(60)
+      .default([]),
+    parties: z.array(partySchema).max(30).default([]),
+    fields: z.array(fieldSchema).max(100).default([]),
+    variables: z
+      .record(z.string().regex(/^[a-zA-Z]\w{0,39}$/), z.string().max(200))
+      .default({}),
+    lines: z.array(lineSchema).max(60).default([]),
+    terms: termsSchema.default(emptyTerms),
+    days: z.int().min(1).max(365).default(30),
+    remind: z.int().min(0).max(90).default(0),
+    note: z.string().max(600).default(""),
+  })
+  .refine((d) => d.lines.every((l) => validAmount(l.price, d.terms.currency)), {
+    path: ["lines"],
+    message: "Check each price against the currency precision.",
+  });
 export type Draft = z.infer<typeof draftSchema>;
 
-export function cents(value: string) {
+// Historical name retained for API callers. The result is in the currency's minor unit.
+export function cents(value: string, currency: Currency = "GBP") {
+  if (value === "") return 0n;
+  if (!validAmount(value, currency))
+    throw new RangeError("Invalid amount for " + currency);
   const [whole, fraction = ""] = value.split(".");
-  return BigInt(whole || "0") * 100n + BigInt(fraction.padEnd(2, "0"));
+  return BigInt(whole + fraction.padEnd(precision(currency), "0"));
 }
-export function amount(n: bigint) {
-  return n / 100n + "." + String(n % 100n).padStart(2, "0");
+export function amount(n: bigint, currency: Currency = "GBP"): string {
+  if (n < 0n) return "-" + amount(-n, currency);
+  const places = precision(currency);
+  if (!places) return String(n);
+  const digits = String(n).padStart(places + 1, "0");
+  return digits.slice(0, -places) + "." + digits.slice(-places);
 }
-export function price(item: Line) {
+export function totals(d: Pick<Draft, "terms" | "lines">) {
+  const sum = (period: Line["period"]) =>
+    d.lines
+      .filter((l) => l.period === period)
+      .reduce((n, l) => n + price(l, d.terms.currency), 0n);
+  const once = sum("Once"),
+    monthly = sum("Monthly"),
+    annually = sum("Annually"),
+    annualRecurring = monthly * 12n + annually;
+  return {
+    once,
+    monthly,
+    annually,
+    annualRecurring,
+    firstYear: once + annualRecurring,
+  };
+}
+export function price(item: Line, currency: Currency = "GBP") {
   if (!item.included) return 0n;
   const net =
-    (cents(item.price) * BigInt(item.quantity) * BigInt(100 - item.discount) +
+    (cents(item.price, currency) *
+      BigInt(item.quantity) *
+      BigInt(100 - item.discount) +
       50n) /
     100n;
   return net + (net * BigInt(item.tax) + 50n) / 100n;
@@ -151,14 +210,17 @@ export function compile(d: Draft) {
           l.price,
           l.discount + "%",
           l.tax + "%",
-          amount(price(l)),
+          amount(price(l, d.terms.currency), d.terms.currency),
         ].join(" | ") +
         " |\n";
     body +=
       "**Total " +
       d.terms.currency +
       " " +
-      amount(items.reduce((a, l) => a + price(l), 0n)) +
+      amount(
+        items.reduce((a, l) => a + price(l, d.terms.currency), 0n),
+        d.terms.currency,
+      ) +
       "**\n";
   }
   return {

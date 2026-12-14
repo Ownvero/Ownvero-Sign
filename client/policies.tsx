@@ -1,3 +1,4 @@
+import { currencies } from "../shared/model";
 import { useCallback, useEffect, useState } from "react";
 import { VStack } from "@astryxdesign/core/Stack";
 import type { RecordView } from "../shared/model";
@@ -114,13 +115,13 @@ export function Policies({ data, open }: Pick<ViewProps, "data" | "open">) {
                     label="Minimum value"
                     type="number"
                     min={0}
-                    step=".01"
+                    step="any"
                     name="minimum"
                   />
                   <label className="input">
                     Currency
                     <select name="currency">
-                      {["GBP", "USD", "EUR", "INR", "AUD", "CAD"].map((c) => (
+                      {[...currencies].map((c) => (
                         <option key={c}>{c}</option>
                       ))}
                     </select>

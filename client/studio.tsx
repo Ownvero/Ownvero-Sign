@@ -34,6 +34,10 @@ import { VStack } from "@astryxdesign/core/Stack";
 import {
   amount,
   price,
+  totals,
+  lineSchema,
+  validAmount,
+  precision,
   types,
   type Draft,
   type Field,
@@ -982,7 +986,12 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                               k + (["tax", "discount"].includes(k) ? " %" : "")
                             }
                             type="number"
-                            min={0}
+                            min={k === "quantity" ? 1 : 0}
+                            step={
+                              k === "price"
+                                ? 10 ** -precision(d.terms.currency)
+                                : 1
+                            }
                             value={l[k]}
                             onChange={(e) =>
                               updateLine(i, {
@@ -1006,9 +1015,9 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                     />
                     <b>
                       {d.terms.currency}{" "}
-                      {/^[0-9]+(\.[0-9]{1,2})?$/.test(l.price) &&
+                      {validAmount(l.price, d.terms.currency) &&
                       [l.quantity, l.tax, l.discount].every(Number.isInteger)
-                        ? amount(price(l))
+                        ? amount(price(l, d.terms.currency), d.terms.currency)
                         : "Check figures"}
                     </b>
                   </article>
@@ -1020,6 +1029,37 @@ export function Studio({ data, doc, refresh }: DocumentProps) {
                 >
                   <Plus /> Add line item
                 </button>
+                {!!d.lines.length &&
+                  d.lines.every(
+                    (l) =>
+                      lineSchema.safeParse(l).success &&
+                      validAmount(l.price, d.terms.currency),
+                  ) && (
+                    <section>
+                      <h3>Contract value</h3>
+                      {(
+                        [
+                          ["Once", "once"],
+                          ["Monthly", "monthly"],
+                          ["Annually", "annually"],
+                          ["Annual recurring", "annualRecurring"],
+                          ["First year", "firstYear"],
+                        ] as const
+                      ).map(([label, key]) => (
+                        <p className="line" key={key}>
+                          {label}
+                          <b>
+                            {d.terms.currency}{" "}
+                            {amount(totals(d)[key], d.terms.currency)}
+                          </b>
+                        </p>
+                      ))}
+                      <small>
+                        First year includes setup, 12 monthly payments and one
+                        annual payment. Excluded items are omitted.
+                      </small>
+                    </section>
+                  )}
               </>
             )}
             {tab === "Terms" && (

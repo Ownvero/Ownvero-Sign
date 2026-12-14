@@ -413,7 +413,8 @@ export function Workspace({
                 {amount(
                   completed
                     .filter((d) => d.terms.currency === c)
-                    .reduce((n, d) => n + cents(d.terms.value), 0n),
+                    .reduce((n, d) => n + cents(d.terms.value, c), 0n),
+                  c,
                 )}
               </b>
             ))}

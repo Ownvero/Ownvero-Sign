@@ -436,6 +436,8 @@ export function member(
           [sha(bearer)],
         );
         check(service, "Invalid service key", 401);
+        if (req.get("pactora-require-status-scope") === "1")
+          check(service.scope === "status");
         check(
           service.scope === "draft" ||
             (service.scope === "read" && scope !== "draft") ||

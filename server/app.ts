@@ -15,6 +15,7 @@ import helmet from "helmet";
 import { limit } from "./throttle.js";
 import { z } from "zod";
 import { authentication, member } from "./auth.js";
+import { verifiedStatus } from "./verified-status.js";
 import {
   auditSQL,
   check,
@@ -79,7 +80,7 @@ app.use("/api", (req, res, next) => {
     (!req.is("application/json") ||
       (req.get("origin") !== origin &&
         !(
-          req.path === "/documents" &&
+          (req.path === "/documents" || req.path === "/v1/documents") &&
           /^Bearer [\w-]+$/.test(req.get("authorization") || "") &&
           !req.get("origin") &&
           !req.get("cookie")
@@ -180,20 +181,23 @@ app.get(
     };
   }),
 );
+function idempotencyKey(optional: boolean, key?: string) {
+  const format = z
+    .string()
+    .min(8)
+    .max(120)
+    .regex(/^[a-zA-Z0-9._-]+$/);
+  return optional ? format.optional().parse(key) : format.parse(key);
+}
+app.get("/api/v1/documents/:id/status", member("read", verifiedStatus));
 app.post(
-  "/api/documents",
+  ["/api/documents", "/api/v1/documents"],
   member("edit", (db, u, req) =>
     create(
       db,
       u,
       req.body,
-      z
-        .string()
-        .min(8)
-        .max(120)
-        .regex(/^[a-zA-Z0-9._-]+$/)
-        .optional()
-        .parse(req.get("idempotency-key")),
+      idempotencyKey(req.path === "/api/documents", req.get("idempotency-key")),
     ),
   ),
 );

@@ -983,6 +983,7 @@ export function SettingsPanel({ data, refresh }: ViewProps) {
                 value={scope}
                 onChange={scopeTo}
                 options={[
+                  ["status", "Check a document status"],
                   ["read", "Read records"],
                   ["draft", "Read and create drafts"],
                 ]}

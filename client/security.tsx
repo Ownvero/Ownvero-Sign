@@ -162,8 +162,12 @@ export function Security({
                 <section className="security-row" key={v.id}>
                   <section>
                     <b>
-                      {v.scope === "draft" ? "Read and create" : "Read only"} ·{" "}
-                      {v.id.slice(0, 8)}
+                      {v.scope === "draft"
+                        ? "Read and create"
+                        : v.scope === "status"
+                          ? "Status only"
+                          : "Read only"}{" "}
+                      · {v.id.slice(0, 8)}
                     </b>
                     <p>Created {date(v.created)}</p>
                   </section>

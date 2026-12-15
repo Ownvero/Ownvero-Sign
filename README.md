@@ -2,9 +2,9 @@
 
 Self-hosted document preparation, electronic signing and agreement management. This independent TypeScript application runs on Node, React and PostgreSQL. It needs no paid service for a manual signing exchange.
 
-**2.0.0-rc.1 · isolated internal testing only**
+**2.0.0-rc.1 · tested and approved for release by Ownvero**
 
-Start with the [internal testing guide](INTERNAL_TESTING_GUIDE.md) and [demonstration businesses](docs/DEMO.md). Use synthetic data on an isolated installation. See the [release decision](FINAL_BUILD_REPORT.md), [capability matrix](CAPABILITY_MATRIX.md) and [open defects](DEFECT_REGISTER.md) before planning a pilot.
+Try it with the [demonstration businesses](docs/DEMO.md). See the [capability matrix](CAPABILITY_MATRIX.md), [known issues](DEFECT_REGISTER.md) and [security review](SECURITY_REPORT.md) for what this release covers. The [build report](FINAL_BUILD_REPORT.md) and [testing guide](INTERNAL_TESTING_GUIDE.md) record the verification behind it.
 
 ![An editable services agreement prepared from a short brief](docs/screenshots/guided.png)
 

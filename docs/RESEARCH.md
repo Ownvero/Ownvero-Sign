@@ -1,6 +1,6 @@
 # Agreement workflow research
 
-12 December 2026 • Updated 14 December 2026 • PACTORA V2
+12 December 2026 • Updated 14 December 2026 • Ownvero Sign V2
 
 ## Evidence and scope
 
@@ -30,9 +30,9 @@ Each link pins a source file. Dates are default branch tip commit dates in UTC. 
 
 ## Competitive workflow matrix · 14 December 2026
 
-We reread the six vendors’ public guides and compared them with [PACTORA at b06cea0](https://github.com/kierantrestain/PACTORA/tree/b06cea00892eb857ef5c19781894b29385be38d6). The comparison covers one workflow per product. Vendor descriptions do not establish plan availability, user satisfaction or performance. We had no vendor test tenants. The PACTORA links identify implementation and regression cases. See the [build report](../FINAL_BUILD_REPORT.md) for executed checks.
+We reread the six vendors’ public guides and compared them with [Ownvero Sign at b06cea0](https://github.com/kierantrestain/PACTORA/tree/b06cea00892eb857ef5c19781894b29385be38d6). The comparison covers one workflow per product. Vendor descriptions do not establish plan availability, user satisfaction or performance. We had no vendor test tenants. The Ownvero Sign links identify implementation and regression cases. See the [build report](../FINAL_BUILD_REPORT.md) for executed checks.
 
-| Product and documented workflow | PACTORA implementation | What remains to verify or build |
+| Product and documented workflow | Ownvero Sign implementation | What remains to verify or build |
 |---|---|---|
 | [Docusign](https://developers.docusign.com/docs/esign-rest-api/esign101/concepts/tabs) places recipient fields by coordinates, anchor text or PDF form conversion and supports a custom navigation order. | [Signing view](../client/sign.tsx) shows assigned fields and takes the recipient to outstanding input. [Browser journey](../tests/journey.spec.ts) covers placement and mobile navigation. | Check rotation and focus order on physical devices. Automatic anchor placement and PDF form conversion remain gaps. |
 | [PandaDoc](https://developers.pandadoc.com/docs/working-with-pricing-tables) supports optional rows, initial selections and editable quantities. | The sender chooses included items in the [studio](../client/studio.tsx). [Calculation tests](../tests/money.test.ts) cover currencies and recurring values. [Review checks](../tests/review-gates.integration.ts) bind distribution to the preview. | Recipient choices still need a change proposal, fresh price calculation and sender approval before freezing a revised document. |
@@ -45,7 +45,7 @@ We reread the six vendors’ public guides and compared them with [PACTORA at b0
 
 ## Product journeys and acceptance criteria
 
-The links describe vendor features. The checks are requirements for PACTORA. See the test record for what ran. Any unchecked criterion stays open.
+The links describe vendor features. The checks are requirements for Ownvero Sign. See the test record for what ran. Any unchecked criterion stays open.
 
 | Journey | Product observation | Acceptance criterion |
 |---|---|---|
@@ -68,4 +68,4 @@ These references inform engineering controls. Applicability, lawful basis, notic
 
 ## Evidence limits
 
-Source-level architecture and documented journeys are supported within the linked boundaries. Runtime reliability, exact UI behaviour, vendor deployment defaults, complete licence compatibility, independent trust-chain validation and jurisdiction-specific sufficiency remain separate questions. Treat capability and release decisions as outcomes of PACTORA’s own tests.
+Source-level architecture and documented journeys are supported within the linked boundaries. Runtime reliability, exact UI behaviour, vendor deployment defaults, complete licence compatibility, independent trust-chain validation and jurisdiction-specific sufficiency remain separate questions. Treat capability and release decisions as outcomes of Ownvero Sign’s own tests.

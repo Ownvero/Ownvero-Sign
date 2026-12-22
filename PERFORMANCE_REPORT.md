@@ -1,4 +1,4 @@
-# PACTORA V2 performance
+# Ownvero Sign V2 performance
 
 14 December 2026 · Local engineering measurements · Synthetic data only
 

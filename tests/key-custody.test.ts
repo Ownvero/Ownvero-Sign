@@ -61,7 +61,7 @@ test("only pinned historical public keys survive evidence rotation, including al
   const event = {
     id,
     at: "2030-01-02",
-    actor: "PACTORA",
+    actor: "Ownvero Sign",
     event: "Completed",
     detail: fingerprint,
     prev: "",
@@ -70,7 +70,7 @@ test("only pinned historical public keys survive evidence rotation, including al
         "",
         id,
         "2030-01-02",
-        "PACTORA",
+        "Ownvero Sign",
         "Completed",
         fingerprint,
       ]),

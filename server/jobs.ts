@@ -314,7 +314,7 @@ async function deliver() {
       const message = {
         to: job.email,
 
-        subject: "PACTORA · " + job.kind,
+        subject: "Ownvero Sign · " + job.kind,
         text,
         messageId: "<" + job.id + "@pactora.local>",
         attachments: copy

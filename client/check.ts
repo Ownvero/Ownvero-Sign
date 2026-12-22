@@ -93,14 +93,14 @@ export async function pack(proof: Proof, files: Files) {
       ),
       "README.txt": strToU8(
         [
-          "PACTORA | Evidence through completion",
+          "Ownvero Sign | Evidence through completion",
           data.id,
           "",
           "This pack contains private agreement and audit data. Share only with authorised people.",
           "source.pdf is the version reviewed, final.pdf includes the signatures and certificate.pdf records the decisions.",
           "SHA256SUMS allows file comparisons. The proof is signed by the installation.",
           "Obtain the installation public key separately and compare it to public-key.pem. A key found only in this pack does not establish trust.",
-          "From a trusted PACTORA release run the offline Node verifier with an independently authenticated PEM key.",
+          "From a trusted Ownvero Sign release run the offline Node verifier with an independently authenticated PEM key.",
           "node /path/to/dist/scripts/verify.js trusted-key.pem proof.json source.pdf final.pdf certificate.pdf",
           "Validate any embedded PDF signatures independently. This pack alone cannot establish qualified status.",
         ].join("\n"),

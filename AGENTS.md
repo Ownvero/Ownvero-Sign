@@ -42,7 +42,7 @@ RULES:
 To remove this block, run `astryx init --remove-agents`, which removes it from the agent files at the project root and in the folder you run it in; from any other file it leaves, delete everything from ASTRYX:START to ASTRYX:END.
 <!-- ASTRYX:END -->
 
-# PACTORA engineering
+# Ownvero Sign engineering
 
 Read GLOSSARY.md and docs/adr before changing behaviour. Preserve both managed blocks above. The Next block is retained for the v1 reference only. V2 uses React, Vite, Express and PostgreSQL.
 

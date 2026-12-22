@@ -86,7 +86,7 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
       current = false;
     };
   }, []);
-  if (!state && !failed) return <p className="empty">Opening Pactora…</p>;
+  if (!state && !failed) return <p className="empty">Opening Ownvero Sign…</p>;
   return (
     <article className="login">
       <section className="auth">
@@ -247,7 +247,7 @@ function Login({ refresh }: { refresh: () => Promise<void> }) {
       <aside className="art" aria-hidden="true">
         <section className="print">
           <header>
-            <strong>PACTORA</strong>
+            <strong>Ownvero Sign</strong>
             <Signature />
           </header>
           <h2>
@@ -558,7 +558,7 @@ if (root)
     <Suspense
       fallback={
         <p role="status" className="empty">
-          Opening Pactora…
+          Opening Ownvero Sign…
         </p>
       }
     >

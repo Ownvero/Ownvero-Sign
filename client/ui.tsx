@@ -32,7 +32,7 @@ export function Brand() {
   return (
     <strong className="brand">
       <img src="/mark.svg" width="34" height="34" alt="" />
-      Pactora
+      Ownvero Sign
     </strong>
   );
 }

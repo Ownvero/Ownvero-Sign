@@ -25,5 +25,5 @@ if [ -z "$runtime" ]; then
 fi
 PATH="$(dirname "$runtime"):$PATH"
 export PATH
-echo "Using Node.js $("$runtime" --version) for PACTORA."
+echo "Using Node.js $("$runtime" --version) for Ownvero Sign."
 exec "$runtime" scripts/start-local.mjs "$@"

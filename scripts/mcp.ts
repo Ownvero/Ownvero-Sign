@@ -135,7 +135,7 @@ if (
 ) {
   main().catch(() => {
     console.error(
-      "PACTORA status server stopped. Check configuration and input size.",
+      "Ownvero Sign status server stopped. Check configuration and input size.",
     );
     process.exitCode = 1;
   });

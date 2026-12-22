@@ -11,9 +11,9 @@ The operator can configure one identity provider for this installation. An exist
 
 ## Member experience
 
-Sign in locally, open Settings, expand **Link identity**, enter your PACTORA password and any required authenticator code, then continue to the provider. Choose your own account. Return to Settings to verify the linked issuer. Next time, use **Use single sign-on**. A member with local MFA must also complete the separate PACTORA authenticator challenge.
+Sign in locally, open Settings, expand **Link identity**, enter your Ownvero Sign password and any required authenticator code, then continue to the provider. Choose your own account. Return to Settings to verify the linked issuer. Next time, use **Use single sign-on**. A member with local MFA must also complete the separate Ownvero Sign authenticator challenge.
 
-To remove the link, use **Unlink identity** and confirm your local credentials. Unlinking invalidates other local sessions, pending factor challenges and pending links. Keep local credentials and recovery access available. Signing out of PACTORA does not end the provider’s own browser session.
+To remove the link, use **Unlink identity** and confirm your local credentials. Unlinking invalidates other local sessions, pending factor challenges and pending links. Keep local credentials and recovery access available. Signing out of Ownvero Sign does not end the provider’s own browser session.
 
 ## Trust boundary
 

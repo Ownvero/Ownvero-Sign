@@ -228,7 +228,7 @@ async function build(dir) {
   );
   const output = join(deps, `app-${id.slice(0, 24)}`);
   if (!existsSync(output)) {
-    console.log("Building PACTORA…");
+    console.log("Building Ownvero Sign…");
     const temp = mkdtempSync(join(deps, "build-"));
     for (const [path, bytes] of files) {
       const target = join(temp, path);
@@ -413,7 +413,7 @@ async function check(url) {
 async function main(args) {
   if (args.length === 1 && args[0] === "--help") {
     console.log(
-      "Start PACTORA locally. Use --port 4317 and --database-port 56484 to choose loopback ports. Press Ctrl+C to stop. See docs/LOCAL.md.",
+      "Start Ownvero Sign locally. Use --port 4317 and --database-port 56484 to choose loopback ports. Press Ctrl+C to stop. See docs/LOCAL.md.",
     );
     return;
   }
@@ -495,7 +495,7 @@ async function main(args) {
           return false;
         }
       },
-      "PACTORA",
+      "Ownvero Sign",
     );
     const bootstrap = await check(`${url}/api/bootstrap`);
     if (typeof bootstrap?.setup !== "boolean")

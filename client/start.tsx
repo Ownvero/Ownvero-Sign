@@ -387,7 +387,7 @@ export function Welcome({
         </small>
         <h2>Prepare your first agreement</h2>
         <p>
-          Tell Pactora who’s signing and what you’ve agreed. You’ll get an
+          Tell Ownvero Sign who’s signing and what you’ve agreed. You’ll get an
           editable draft with the details filled in.
         </p>
         <section className="flex">

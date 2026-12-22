@@ -201,8 +201,8 @@ function evidencePage(
     doc,
     fonts,
     certificate
-      ? "PACTORA     /     AUDIT CERTIFICATE"
-      : "PACTORA     /     COMPLETION RECORD",
+      ? "Ownvero Sign     /     AUDIT CERTIFICATE"
+      : "Ownvero Sign     /     COMPLETION RECORD",
     `Envelope   ${info.id}`,
   );
 }
@@ -317,8 +317,8 @@ async function finish(doc: PDFDocument, key: Buffer | undefined, time: Date) {
   if (!key) return Buffer.from(await doc.save());
   pdflibAddPlaceholder({
     pdfDoc: doc,
-    reason: "PACTORA document integrity",
-    name: "PACTORA operator",
+    reason: "Ownvero Sign document integrity",
+    name: "Ownvero Sign operator",
     contactInfo: "",
     location: "",
     signingTime: time,
@@ -351,7 +351,7 @@ export async function complete(
   const bytes = await finish(doc, key, now);
   const audit = await PDFDocument.create({ updateMetadata: false });
   audit.setTitle(`Certificate of completion • ${info.title}`);
-  audit.setCreator("PACTORA");
+  audit.setCreator("Ownvero Sign");
   const auditFonts = await documentFonts(audit, info.title);
   await appendEvidence(audit, auditFonts, info, mark, [], sha(bytes));
   const certificate = await finish(audit, key, now);

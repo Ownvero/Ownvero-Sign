@@ -1,4 +1,4 @@
-# Internal testing · PACTORA 2.0.0-rc.1
+# Internal testing · Ownvero Sign 2.0.0-rc.1
 
 Use a fresh isolated installation, fictional identities and synthetic documents. Keep production data, real recipients, live integrations and public access out of the trial. Read [release status](RELEASE_STATUS.md) first. The source packages and the Linux AMD64 image pair are engineering artefacts. They carry no independent approval or publisher signature.
 

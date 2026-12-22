@@ -1,8 +1,8 @@
-# PACTORA V2 licence register
+# Ownvero Sign V2 licence register
 
 **14 December 2026 · 2.0.0-rc.1 · Redistribution review remains open.**
 
-PACTORA carries the [MIT licence](LICENSE) and retains the copyright notices of Nyllon Software and PACTORA contributors. Keep the complete licence, [third-party notices](THIRD_PARTY_NOTICES.md), [browser notices](public/licenses.txt) and adjacent font notices with applicable distributions. The engineering inventory does not grant legal, commercial or compliance approval.
+Ownvero Sign carries the [MIT licence](LICENSE) and retains the copyright notices of Nyllon Software and Ownvero Sign contributors. Keep the complete licence, [third-party notices](THIRD_PARTY_NOTICES.md), [browser notices](public/licenses.txt) and adjacent font notices with applicable distributions. The engineering inventory does not grant legal, commercial or compliance approval.
 
 ## What was counted
 

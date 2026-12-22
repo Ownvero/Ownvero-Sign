@@ -40,7 +40,7 @@ export async function render(
   if (!rightToLeft(draft.title)) validateText(draft.title);
   const doc = await PDFDocument.create({ updateMetadata: false });
   doc.setTitle(draft.title);
-  doc.setCreator("PACTORA");
+  doc.setCreator("Ownvero Sign");
   const bright =
     draft.theme === "Maritime"
       ? rgb(0.09, 0.23, 0.47)

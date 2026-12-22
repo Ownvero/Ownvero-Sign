@@ -139,7 +139,7 @@ export function RecoverCopy() {
   const { run, busy, error } = useAction();
   const recover = async (retrieval: string) => {
     if (!/^[\w-]{43}\.[\w-]{43}$/.test(retrieval))
-      throw Error("Select the private key file saved from Pactora.");
+      throw Error("Select the private key file saved from Ownvero Sign.");
     const receipt = await api<SignedReceipt>("recipient/receipt", {
       retrieval,
     });
@@ -182,7 +182,7 @@ export function RecoverCopy() {
                 if (file)
                   void run(async () => {
                     if (file.size > 2000)
-                      throw Error("Select a Pactora private key file.");
+                      throw Error("Select an Ownvero Sign private key file.");
                     const lines = (await file.text()).trim().split(/\r?\n/);
                     if (lines.at(-2) !== destination())
                       throw Error(

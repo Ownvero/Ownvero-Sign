@@ -281,7 +281,7 @@ async function finalise(db: DB, d: Doc, all: Decision[], chain: string) {
     participants,
     fields,
   });
-  await log(db, d.id, "PACTORA", "Completed", sha(bytes));
+  await log(db, d.id, "Ownvero Sign", "Completed", sha(bytes));
   const evidence = await proof(db, d, bytes, certificate);
   await db.query(
     `update docs set final=$2,certificate=$3,proof=$4,sealed=$5,fingerprint=$6,status='Completed',completed=clock_timestamp(),updated=clock_timestamp() where id=$1`,

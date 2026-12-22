@@ -5,7 +5,7 @@ await init();
 const server = app.listen(
   Number(process.env.PORT || new URL(origin).port || 4317),
   process.env.HOST || "127.0.0.1",
-  () => console.log("PACTORA ready at " + origin),
+  () => console.log("Ownvero Sign ready at " + origin),
 );
 let stopping = false;
 async function work() {

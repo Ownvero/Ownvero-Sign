@@ -25,7 +25,7 @@ const current = await client.status(id);
 const page = await client.documents({ status: "Draft", limit: 25 });
 ```
 
-Store the mapping from upstream workspace, record ID and revision to PACTORA UUID in the producer's durable storage. When the [webhook receiver](../scripts/webhook.ts) authenticates an event, reconcile only a known UUID with `client.status(id)` using its mapped workspace credential. Deduplicate deliveries, reread current status after out-of-order events, and keep an unresolved state for failures. Do not send an installation-wide webhook directly to an individual tenant.
+Store the mapping from upstream workspace, record ID and revision to Ownvero Sign UUID in the producer's durable storage. When the [webhook receiver](../scripts/webhook.ts) authenticates an event, reconcile only a known UUID with `client.status(id)` using its mapped workspace credential. Deduplicate deliveries, reread current status after out-of-order events, and keep an unresolved state for failures. Do not send an installation-wide webhook directly to an individual tenant.
 
 ## Restricted MCP
 
@@ -39,7 +39,7 @@ The newline-delimited JSON-RPC process supports initialization, ping, tools/list
 
 ## Optional handoffs
 
-[handoff.ts](../scripts/handoff.ts) accepts a local object with source, workspace, record, revision and data. It performs no network calls. The producer must authenticate and authorise the upstream record, check its organisation, establish permission to reuse contact data and log a human review. Validate the **rendered document**, routing and amounts in PACTORA before sending. Source status strings and review digests do not authenticate people.
+[handoff.ts](../scripts/handoff.ts) accepts a local object with source, workspace, record, revision and data. It performs no network calls. The producer must authenticate and authorise the upstream record, check its organisation, establish permission to reuse contact data and log a human review. Validate the **rendered document**, routing and amounts in Ownvero Sign before sending. Source status strings and review digests do not authenticate people.
 
 1. Call `prepareHandoff(input)` and present its draft and digest to the reviewer. Retain the approved digest separately.
 2. Recreate the plan from the same revision. Pass the approved value to `plan.accept(reviewedDigest)`. A changed proposal fails.
@@ -49,8 +49,8 @@ Source review on 14 December 2026 informed the following mappings. No upstream a
 
 | Source | Mapping and limits |
 |---|---|
-| [OVELIO CRM](https://github.com/Ownvero/OVELIO/blob/0e6318a6498879cbf0eb2730e0ab1d1a0958f207/src/contracts/crm.ts) and [quotations](https://github.com/Ownvero/OVELIO/blob/0e6318a6498879cbf0eb2730e0ab1d1a0958f207/src/contracts/revenue.ts) | Select an unexpired draft quote with matching record ID, named contact, company and optional deal reference. A compatible quote uses GBP, USD, EUR, CAD, AUD or INR, integer quantities and percentages, one-time, monthly or annual lines and no deposit. The converter checks every line and total in minor units. Pricing or rounding differences stop conversion. |
-| PROSPECTRA | Accept an authorised project export row with an accepted named person, company and single named work address. Ignore inferred email and unreviewed alternatives. The draft still requires a body, authority check and recipient review. |
-| Business-Core and AI Workforce | Approval and task boundaries were inspected. Use an explicitly mapped proposal with title, body, kind, company and approver containing name and email. This is a PACTORA input contract. The caller supplies a reviewed export. An approver is proposed, with no external authority imported. No worker receives a routing or action key. |
+| [Ownvero CRM](https://github.com/Ownvero/OVELIO/blob/0e6318a6498879cbf0eb2730e0ab1d1a0958f207/src/contracts/crm.ts) and [quotations](https://github.com/Ownvero/OVELIO/blob/0e6318a6498879cbf0eb2730e0ab1d1a0958f207/src/contracts/revenue.ts) | Select an unexpired draft quote with matching record ID, named contact, company and optional deal reference. A compatible quote uses GBP, USD, EUR, CAD, AUD or INR, integer quantities and percentages, one-time, monthly or annual lines and no deposit. The converter checks every line and total in minor units. Pricing or rounding differences stop conversion. |
+| Ownvero Leads | Accept an authorised project export row with an accepted named person, company and single named work address. Ignore inferred email and unreviewed alternatives. The draft still requires a body, authority check and recipient review. |
+| Business-Core and Ownvero Automate | Approval and task boundaries were inspected. Use an explicitly mapped proposal with title, body, kind, company and approver containing name and email. This is an Ownvero Sign input contract. The caller supplies a reviewed export. An approver is proposed, with no external authority imported. No worker receives a routing or action key. |
 
 [Examples and conversion tests](../tests/handoff.test.ts) · [HTTP, verification and stdio tests](../tests/api-v1.integration.ts)

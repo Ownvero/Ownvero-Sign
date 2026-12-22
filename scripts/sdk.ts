@@ -50,7 +50,7 @@ const createInput = z.strictObject({
 });
 export class PactoraError extends Error {
   constructor(readonly status: number) {
-    super(`PACTORA request failed (HTTP ${status})`);
+    super(`Ownvero Sign request failed (HTTP ${status})`);
   }
 }
 
@@ -67,7 +67,7 @@ export function pactora(origin: string, key: string) {
     )
   )
     throw Error("Use an HTTPS installation origin or loopback");
-  if (!/^[\w-]{43}$/.test(key)) throw Error("Invalid PACTORA service key");
+  if (!/^[\w-]{43}$/.test(key)) throw Error("Invalid Ownvero Sign service key");
   async function request(
     path: string,
     options?: { body?: string; key?: string; statusOnly?: boolean },

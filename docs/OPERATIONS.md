@@ -1,6 +1,6 @@
-# Operating PACTORA V2
+# Operating Ownvero Sign V2
 
-Use an isolated installation for evaluation. Keep public ingress and real customer records disabled pending the release review. PACTORA stores documents, evidence, sessions and queued work in PostgreSQL. A persistent Node process serves the web client and API and checks the queue every ten seconds. Document rendering needs the bundled fonts in the application working directory.
+Use an isolated installation for evaluation. Keep public ingress and real customer records disabled pending the release review. Ownvero Sign stores documents, evidence, sessions and queued work in PostgreSQL. A persistent Node process serves the web client and API and checks the queue every ten seconds. Document rendering needs the bundled fonts in the application working directory.
 
 ## Start an isolated Compose installation
 

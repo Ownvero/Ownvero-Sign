@@ -1,4 +1,4 @@
-# PACTORA V2.0.0-rc.1 · Internal build report
+# Ownvero Sign V2.0.0-rc.1 · Internal build report
 
 14 December 2026 · Linux AMD64 · [Release decision](RELEASE_STATUS.md) · [Installation and exercises](INTERNAL_TESTING_GUIDE.md) · [Screenshots](docs/screenshots)
 

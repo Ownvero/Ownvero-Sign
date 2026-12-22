@@ -41,7 +41,7 @@ const setupSchema = authSchema.extend({
 });
 function factor(email: string, secret: string) {
   return new TOTP({
-    issuer: "PACTORA",
+    issuer: "Ownvero Sign",
     label: email,
     secret: Secret.fromBase32(decrypt(secret)),
   });

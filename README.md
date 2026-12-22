@@ -1,4 +1,4 @@
-# PACTORA V2
+# Ownvero Sign V2
 
 Self-hosted document preparation, electronic signing and agreement management. This independent TypeScript application runs on Node, React and PostgreSQL. It needs no paid service for a manual signing exchange.
 

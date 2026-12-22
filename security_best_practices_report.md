@@ -1,6 +1,6 @@
 > Historical alpha.2 review. See [the RC security report](SECURITY_REPORT.md) for the latest evidence and limits.
 
-# Security review for PACTORA alpha.2
+# Security review for Ownvero Sign alpha.2
 
 12 December 2026 · Application commit [f8119cc](https://github.com/kierantrestain/PACTORA/commit/f8119cc6363d176707e3e16392c9bcd2db4ab402)
 

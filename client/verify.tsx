@@ -157,7 +157,7 @@ export function Verify({ id }: { id: string }) {
                     void run(async () =>
                       saveFile(
                         await pack(data.proof, data.files),
-                        "Pactora-" + id.slice(0, 8) + ".zip",
+                        "Ownvero Sign-" + id.slice(0, 8) + ".zip",
                       ),
                     )
                   }

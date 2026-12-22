@@ -123,7 +123,7 @@ export function LinkSSO() {
             >
               <VStack gap={3}>
                 <Input
-                  label="Confirm your PACTORA password"
+                  label="Confirm your Ownvero Sign password"
                   name="password"
                   type="password"
                   autoComplete="current-password"

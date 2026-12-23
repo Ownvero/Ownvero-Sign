@@ -11,6 +11,6 @@ output/
 test-results/
 playwright-report/
 .DS_Store
-/.pactora-local/
+/.ownvero-sign-local/
 
 *.sealed

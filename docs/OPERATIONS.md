@@ -63,8 +63,8 @@ Create a new directory outside the project on encrypted storage for each snapsho
 
 ```sh
 umask 077
-export PGDATABASE=pactora
-scripts/backup.sh "/private-backups/pactora-$(date -u +%Y%m%dT%H%M%SZ)"
+export PGDATABASE=ownvero_sign
+scripts/backup.sh "/private-backups/ownvero-sign-$(date -u +%Y%m%dT%H%M%SZ)"
 ```
 
 With Compose, run the same backup against the private database network. Replace the host storage path with an existing private directory. The temporary archive is created inside the database container. After verifying the host copy, remove only the transferred archive files from that container under the operator's retention procedures.
@@ -72,12 +72,12 @@ With Compose, run the same backup against the private database network. Replace 
 ```sh
 set -eu
 umask 077
-snapshot="pactora-$(date -u +%Y%m%dT%H%M%SZ)"
+snapshot="ownvero-sign-$(date -u +%Y%m%dT%H%M%SZ)"
 destination="/private-backups/$snapshot"
 test ! -e "$destination"
 docker compose exec -T db sh -c '
-  export PGHOST=127.0.0.1 PGUSER=pactora PGDATABASE=pactora PGPASSWORD="$APP_DB_PASSWORD"
-  sh /opt/pactora/backup.sh "$1"
+  export PGHOST=127.0.0.1 PGUSER=ownvero_sign PGDATABASE=ownvero_sign PGPASSWORD="$APP_DB_PASSWORD"
+  sh /opt/ownvero-sign/backup.sh "$1"
 ' sh "/tmp/$snapshot"
 docker compose cp "db:/tmp/$snapshot" "$destination"
 (cd "$destination" && sha256sum -c SHA256SUMS)
@@ -94,8 +94,8 @@ Separately preserve deployment configuration, exact release, `SECRET`, operator 
 3. Run the restore with explicit name confirmation. The script refuses a nonempty target, checks file hashes and restores in one transaction without restoring ownership or ACLs. It then matches counts and row digests against the backup. A mismatch after commit requires a new recovery database. Keep the failed one offline for investigation.
 
 ```sh
-export PGDATABASE=pactora_restore
-scripts/restore.sh /private-backups/SELECTED_SNAPSHOT pactora_restore
+export PGDATABASE=ownvero_sign_restore
+scripts/restore.sh /private-backups/SELECTED_SNAPSHOT ownvero_sign_restore
 scripts/backup.sh --manifest
 ```
 

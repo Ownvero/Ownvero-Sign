@@ -23,8 +23,8 @@ SELECT 'public.docs'::regclass AS docs, 'public.events'::regclass AS events,
        'public.decisions'::regclass AS decisions \gset
 \if :archive
   SELECT pg_export_snapshot() AS snapshot \gset
-  \setenv PACTORA_SNAPSHOT :snapshot
-  \! pg_dump -w --format=custom --snapshot="$PACTORA_SNAPSHOT" --file=database.dump
+  \setenv OWNVERO_SIGN_SNAPSHOT :snapshot
+  \! pg_dump -w --format=custom --snapshot="$OWNVERO_SIGN_SNAPSHOT" --file=database.dump
   \if :SHELL_ERROR
     SELECT 1 / 0 AS backup_failed;
   \endif

@@ -18,7 +18,7 @@ const loadLauncher = () =>
 
 test("the launcher creates one private installation, keeps existing keys and refuses unsafe or missing files", async (t) => {
   const { installation } = await loadLauncher();
-  const root = mkdtempSync(join(tmpdir(), "pactora-launcher-"));
+  const root = mkdtempSync(join(tmpdir(), "ownvero-sign-launcher-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dir = join(root, "local"),
     config = join(dir, "installation.json");

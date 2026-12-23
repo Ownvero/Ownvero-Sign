@@ -217,7 +217,7 @@ export function Security({
                     new Blob([recovery.join("\n") + "\n"], {
                       type: "text/plain",
                     }),
-                    "pactora-recovery.txt",
+                    "ownvero-sign-recovery.txt",
                   )
                 }
               >

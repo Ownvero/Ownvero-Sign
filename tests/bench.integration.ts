@@ -8,7 +8,7 @@ test(
   { skip: !process.env.BENCHMARK_URL },
   async (t) => {
     const url = process.env.BENCHMARK_URL || "";
-    assert.equal(new URL(url).pathname, "/pactora_benchmark_test");
+    assert.equal(new URL(url).pathname, "/ownvero_sign_benchmark_test");
     Object.assign(process.env, {
       DATABASE_URL: url,
       MAIL_FROM: "",

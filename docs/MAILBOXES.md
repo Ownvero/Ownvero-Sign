@@ -27,6 +27,6 @@ The worker reuses the job’s message ID. A crash after provider acceptance can 
 
 ## Evidence and remaining checks
 
-Run `node --import tsx --test tests/mailboxes.test.ts` for the provider-boundary fixtures. For the HTTP and PostgreSQL test set `MAILBOX_TEST_URL` to a dedicated disposable database named `pactora_mail_test`, initialised with `server/schema.sql`. The test installs the mailbox tables and removes its generated records. It mocks provider responses and never contacts a live mailbox.
+Run `node --import tsx --test tests/mailboxes.test.ts` for the provider-boundary fixtures. For the HTTP and PostgreSQL test set `MAILBOX_TEST_URL` to a dedicated disposable database named `ownvero_sign_mail_test`, initialised with `server/schema.sql`. The test installs the mailbox tables and removes its generated records. It mocks provider responses and never contacts a live mailbox.
 
 Local testing exercised both providers’ authorisation URLs and MIME formats, owner restrictions, browser binding, expired sessions, provider mismatch, replay denial, encrypted credential binding, concurrent refresh, token rotation, denied delivery, recovery and disconnection. Live consent, provider policies, actual submission and remote revocation remain unverified. Do not use these fixtures as delivery evidence.

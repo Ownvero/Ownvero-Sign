@@ -101,7 +101,7 @@ test("personalised batch previews, public form review, interrupted signature and
   await recipient
     .getByLabel("Private key file")
     .setInputFiles({
-      name: "pactora-private-key.txt",
+      name: "ownvero-sign-private-key.txt",
       mimeType: "text/plain",
       buffer: key,
     });

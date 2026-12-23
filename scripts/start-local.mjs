@@ -22,7 +22,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const home = join(root, ".pactora-local");
+const home = join(root, ".ownvero-sign-local");
 const loopback = "127.0.0.1";
 const secret = () => randomBytes(32).toString("hex");
 class Problem extends Error {}
@@ -384,19 +384,19 @@ async function database(output, pg, dir, port, keys) {
   await db.connect();
   try {
     const existing = await db.query(
-      "select 1 from pg_roles where rolname='pactora_app'",
+      "select 1 from pg_roles where rolname='ownvero_sign_app'",
     );
     if (!existing.rowCount) {
       // The value is 64 verified hexadecimal characters. Never put it in argv.
       await db.query(
-        `create role pactora_app login nosuperuser nocreatedb nocreaterole password '${keys.password}'`,
+        `create role ownvero_sign_app login nosuperuser nocreatedb nocreaterole password '${keys.password}'`,
       );
     }
     if (
-      !(await db.query("select 1 from pg_database where datname='pactora'"))
+      !(await db.query("select 1 from pg_database where datname='ownvero_sign'"))
         .rowCount
     )
-      await db.query("create database pactora owner pactora_app");
+      await db.query("create database ownvero_sign owner ownvero_sign_app");
   } finally {
     await db.end();
   }
@@ -484,7 +484,7 @@ async function main(args) {
           }
         : {}),
       SETUP_KEY: key,
-      DATABASE_URL: `postgresql://pactora_app:${keys.password}@${loopback}:${databasePort}/pactora`,
+      DATABASE_URL: `postgresql://ownvero_sign_app:${keys.password}@${loopback}:${databasePort}/ownvero-sign`,
     });
     await ready(
       app,

@@ -7,7 +7,7 @@ import { once } from "node:events";
 
 const target = process.env.MAILBOX_TEST_URL;
 if (target) {
-  assert.equal(new URL(target).pathname, "/pactora_mail_test");
+  assert.equal(new URL(target).pathname, "/ownvero_sign_mail_test");
   process.env.DATABASE_URL = target;
 }
 process.env.SECRET = randomBytes(32).toString("hex");
@@ -145,7 +145,7 @@ test(
         method: "POST",
         body: JSON.stringify({ provider: "google", consent: true }),
         headers: {
-          cookie: `pactora=${raw}`,
+          cookie: `ownvero_sign=${raw}`,
           "content-type": "application/json",
         },
       });
@@ -261,7 +261,7 @@ test(
     assert.equal((await row()).issue, null);
     const reset = await local(`${base}/api/mailboxes/disconnect`, {
       method: "POST",
-      headers: { cookie: `pactora=${raw}`, "content-type": "application/json" },
+      headers: { cookie: `ownvero_sign=${raw}`, "content-type": "application/json" },
       body: "{}",
     });
     assert.equal(reset.status, 200);
@@ -270,7 +270,7 @@ test(
     const ms = await local(`${base}/api/mailboxes/start`, {
       method: "POST",
       body: JSON.stringify({ provider: "microsoft", consent: true }),
-      headers: { cookie: `pactora=${raw}`, "content-type": "application/json" },
+      headers: { cookie: `ownvero_sign=${raw}`, "content-type": "application/json" },
     });
     const appUrl = new URL((await ms.json()).url);
     const msCookie = ms.headers.get("set-cookie")?.split(";")[0] || "";
@@ -281,7 +281,7 @@ test(
     assert.equal(done.headers.get("location"), "/#/Settings");
     assert.equal(await deliverMailbox(doc, message), true);
     const status = await local(`${base}/api/mailboxes`, {
-      headers: { cookie: `pactora=${raw}` },
+      headers: { cookie: `ownvero_sign=${raw}` },
     });
     assert.deepEqual((await status.json()).connected, {
       address: "office@example.org",

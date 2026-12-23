@@ -19,12 +19,12 @@
       }
     ],
     "component": {
-      "bom-ref": "pactora@2.0.0-rc.1",
+      "bom-ref": "ownvero-sign@2.0.0-rc.1",
       "type": "library",
-      "name": "PACTORA",
+      "name": "ownvero-sign",
       "version": "2.0.0-rc.1",
       "scope": "required",
-      "purl": "pkg:npm/pactora@2.0.0-rc.1",
+      "purl": "pkg:npm/ownvero-sign@2.0.0-rc.1",
       "properties": [
         {
           "name": "cdx:npm:package:private",
@@ -12690,7 +12690,7 @@
   ],
   "dependencies": [
     {
-      "ref": "pactora@2.0.0-rc.1",
+      "ref": "ownvero-sign@2.0.0-rc.1",
       "dependsOn": [
         "@astryxdesign/core@0.7.23",
         "@astryxdesign/theme-stone@0.7.23",

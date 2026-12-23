@@ -119,7 +119,7 @@ async function begin(db: DB, req: Request, res: Response, id?: string) {
       id ? session(req) : null,
     ],
   );
-  res.cookie("pactora_oidc", browser, { ...stateCookie, maxAge: 300000 });
+  res.cookie("ownvero_sign_oidc", browser, { ...stateCookie, maxAge: 300000 });
   return { url: url.href };
 }
 async function reauthenticate(db: DB, id: string, req: Request) {
@@ -161,7 +161,7 @@ async function finish(req: Request, res: Response) {
   const settings = identitySettings();
   const browser = req
     .get("cookie")
-    ?.match(/(?:^|; )pactora_oidc=([\w-]+)/)?.[1];
+    ?.match(/(?:^|; )ownvero_sign_oidc=([\w-]+)/)?.[1];
   const state = req.query.state;
   if (!settings || !browser || typeof state !== "string" || !state)
     return failed;
@@ -174,7 +174,7 @@ async function finish(req: Request, res: Response) {
     ),
   );
   if (!pending) return failed;
-  res.clearCookie("pactora_oidc", stateCookie);
+  res.clearCookie("ownvero_sign_oidc", stateCookie);
   const failure = pending.member ? "/#/Settings/sso-error" : failed;
   try {
     const current = new URL(redirect);
@@ -231,13 +231,13 @@ async function finish(req: Request, res: Response) {
     });
     if (!result) return failure;
     if (result.ticket) {
-      res.cookie("pactora_factor", result.ticket, {
+      res.cookie("ownvero_sign_factor", result.ticket, {
         ...factorCookie,
         maxAge: 180000,
       });
       return "/#/Home/sso-code";
     }
-    res.cookie("pactora", result.session, { ...cookie, maxAge: 43200000 });
+    res.cookie("ownvero_sign", result.session, { ...cookie, maxAge: 43200000 });
     return "/#/Home";
   } catch {
     return failure;
@@ -306,7 +306,7 @@ export function oidc(app: Express) {
   app.post(`${prefix}/mfa`, async (req, res) => {
     const ticket = req
       .get("cookie")
-      ?.match(/(?:^|; )pactora_factor=([\w-]+)/)?.[1];
+      ?.match(/(?:^|; )ownvero_sign_factor=([\w-]+)/)?.[1];
     const settings = identitySettings();
     check(
       ticket &&
@@ -346,8 +346,8 @@ export function oidc(app: Express) {
     });
     check(raw, "Check your authenticator code or restart sign-in.", 401);
     res
-      .clearCookie("pactora_factor", factorCookie)
-      .cookie("pactora", raw, { ...cookie, maxAge: 43200000 })
+      .clearCookie("ownvero_sign_factor", factorCookie)
+      .cookie("ownvero_sign", raw, { ...cookie, maxAge: 43200000 })
       .json({ ok: true });
   });
 }

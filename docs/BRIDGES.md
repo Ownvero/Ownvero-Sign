@@ -15,8 +15,8 @@ A status key cannot list documents, read titles, see the manuscript or retrieve 
 Import [sdk.ts](../scripts/sdk.ts) from a trusted server or use the compiled module. Save a stable reference per upstream change before creating the draft. The API accepts 8 to 120 letters, digits, dots, underscores or hyphens for that key. Repeat an interrupted request with the same key and content. Investigate a 409 instead of inventing another key. The SDK refuses redirects, limits response sizes and uses a 15 second request deadline.
 
 ```js
-import { pactora } from "./dist/scripts/sdk.js";
-const client = pactora(process.env.PACTORA_ORIGIN, process.env.PACTORA_DRAFT_KEY);
+import { ownvero_sign } from "./dist/scripts/sdk.js";
+const client = ownvero_sign(process.env.OWNVERO_SIGN_ORIGIN, process.env.OWNVERO_SIGN_DRAFT_KEY);
 const { id } = await client.createDraft(
   { draft: { title: "Maintenance agreement", body: "Review the service schedule." } },
   "operations.work-order-913.revision-4"
@@ -31,9 +31,9 @@ Store the mapping from upstream workspace, record ID and revision to Ownvero Sig
 
 Start `node dist/scripts/mcp.js` as a dedicated local process from a trusted MCP client. Supply only its runtime environment and the following values through the client's secret manager.
 
-- PACTORA_ORIGIN is the installation origin without a trailing slash.
-- PACTORA_STATUS_KEY is a dedicated status-only credential from Settings. The server rejects a broader key when the tool calls it.
-- PACTORA_DOCUMENT_IDS is a comma-separated list of one to 500 approved document UUIDs, without spaces.
+- OWNVERO_SIGN_ORIGIN is the installation origin without a trailing slash.
+- OWNVERO_SIGN_STATUS_KEY is a dedicated status-only credential from Settings. The server rejects a broader key when the tool calls it.
+- OWNVERO_SIGN_DOCUMENT_IDS is a comma-separated list of one to 500 approved document UUIDs, without spaces.
 
 The newline-delimited JSON-RPC process supports initialization, ping, tools/list and tools/call over stdio. Its sole tool, `agreement_status`, requires one UUID named `id`. The process enforces the list locally and emits only UUID, workflow state, revision and evidence result. No text, files, financial data, final hash or action tools reach the model. Restrict access to the host, environment and approved IDs. Rotate the key and restart the process when access changes. The local allowlist cannot restrict a stolen service key. Test against the selected client before enabling it.
 
@@ -49,7 +49,7 @@ Source review on 14 December 2026 informed the following mappings. No upstream a
 
 | Source | Mapping and limits |
 |---|---|
-| [Ownvero CRM](https://github.com/Ownvero/OVELIO/blob/0e6318a6498879cbf0eb2730e0ab1d1a0958f207/src/contracts/crm.ts) and [quotations](https://github.com/Ownvero/OVELIO/blob/0e6318a6498879cbf0eb2730e0ab1d1a0958f207/src/contracts/revenue.ts) | Select an unexpired draft quote with matching record ID, named contact, company and optional deal reference. A compatible quote uses GBP, USD, EUR, CAD, AUD or INR, integer quantities and percentages, one-time, monthly or annual lines and no deposit. The converter checks every line and total in minor units. Pricing or rounding differences stop conversion. |
+| [Ownvero CRM](https://github.com/Ownvero/Ownvero-CRM/blob/0e6318a6498879cbf0eb2730e0ab1d1a0958f207/src/contracts/crm.ts) and [quotations](https://github.com/Ownvero/Ownvero-CRM/blob/0e6318a6498879cbf0eb2730e0ab1d1a0958f207/src/contracts/revenue.ts) | Select an unexpired draft quote with matching record ID, named contact, company and optional deal reference. A compatible quote uses GBP, USD, EUR, CAD, AUD or INR, integer quantities and percentages, one-time, monthly or annual lines and no deposit. The converter checks every line and total in minor units. Pricing or rounding differences stop conversion. |
 | Ownvero Leads | Accept an authorised project export row with an accepted named person, company and single named work address. Ignore inferred email and unreviewed alternatives. The draft still requires a body, authority check and recipient review. |
 | Business-Core and Ownvero Automate | Approval and task boundaries were inspected. Use an explicitly mapped proposal with title, body, kind, company and approver containing name and email. This is an Ownvero Sign input contract. The caller supplies a reviewed export. An approver is proposed, with no external authority imported. No worker receives a routing or action key. |
 

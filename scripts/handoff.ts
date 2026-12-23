@@ -64,7 +64,7 @@ const proposal = z.strictObject({
   approver: z.strictObject({ name, email }),
 });
 const envelope = z.strictObject({
-  source: z.enum(["OVELIO", "Business-Core", "AI Workforce", "PROSPECTRA"]),
+  source: z.enum(["Ownvero CRM", "Business-Core", "AI Workforce", "Ownvero Leads"]),
   workspace: ref,
   record: ref,
   revision: ref,
@@ -80,7 +80,7 @@ const cycles = {
 
 function mapDraft(input: z.infer<typeof envelope>, metadata: string): Draft {
   const { source, data, record } = input;
-  if (source === "OVELIO") {
+  if (source === "Ownvero CRM") {
     const q = quote.parse(data);
     if (q.id !== record) throw Error("Quote reference mismatch");
     const draft = draftSchema.parse({
@@ -130,7 +130,7 @@ function mapDraft(input: z.infer<typeof envelope>, metadata: string): Draft {
     if (sum !== cents(q.total)) throw Error("Quote total mismatch");
     return draft;
   }
-  if (source === "PROSPECTRA") {
+  if (source === "Ownvero Leads") {
     const c = contact.parse(data);
     return draftSchema.parse({
       title: c.company,
@@ -161,7 +161,7 @@ export function prepareHandoff(raw: unknown) {
   const input = envelope.parse(raw);
   const { source, workspace, record, revision } = input;
   const mapping = {
-    format: "PACTORA/handoff/1",
+    format: "Ownvero-Sign/handoff/1",
     source,
     workspace,
     record,

@@ -18,13 +18,13 @@ test(
   { skip: !source },
   async (t) => {
     if (!source || !target) throw new Error("Set both isolated test URLs.");
-    assert.equal(new URL(source).pathname, "/pactora_v1_migration_fixture");
-    assert.equal(new URL(target).pathname, "/pactora_migration_test");
+    assert.equal(new URL(source).pathname, "/ownvero_sign_v1_migration_fixture");
+    assert.equal(new URL(target).pathname, "/ownvero_sign_migration_test");
     const v1 = new pg.Client({ connectionString: source }),
       v2 = new pg.Client({ connectionString: target });
     await v1.connect();
     await v2.connect();
-    const root = await mkdtemp(join(tmpdir(), "pactora-migrate-"));
+    const root = await mkdtemp(join(tmpdir(), "ownvero-sign-migrate-"));
     const foreignOrg = randomUUID(),
       sourceOrg = randomUUID(),
       org = randomUUID(),

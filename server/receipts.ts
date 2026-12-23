@@ -115,7 +115,7 @@ export async function recoverDecision(db: DB, raw: unknown, download: boolean) {
   // Return only this participant's attestation, never internal comments,
   // the full audit trail or another recipient's private information.
   const payload = JSON.stringify({
-    type: "PACTORA/decision/v1",
+    type: "Ownvero-Sign/decision/v1",
     id: d.id,
     title: compile(d.draft).title,
     source: d.digest,

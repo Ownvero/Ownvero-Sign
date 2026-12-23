@@ -492,7 +492,7 @@ test("signed webhook retries reach a durable inbox once, even when acknowledgeme
   const client = await pool.connect();
   t.after(() => client.release());
   await client.query(
-    "create temporary table pactora_inbox(delivery uuid primary key,event jsonb not null)",
+    "create temporary table ownvero_sign_inbox(delivery uuid primary key,event jsonb not null)",
   );
   const original = global.fetch,
     priorUrl = process.env.WEBHOOK_URL,
@@ -529,7 +529,7 @@ test("signed webhook retries reach a durable inbox once, even when acknowledgeme
   await pool.query("update jobs set available=now() where doc=$1", [id]);
   await tick();
   assert.deepEqual(receipts, [true, false]);
-  const inbox = await client.query("select event from pactora_inbox");
+  const inbox = await client.query("select event from ownvero_sign_inbox");
   assert.equal(inbox.rowCount, 1);
   assert.equal(inbox.rows[0].event.id, id);
   assert.equal(inbox.rows[0].event.event, "sent");

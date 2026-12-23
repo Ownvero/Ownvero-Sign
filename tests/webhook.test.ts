@@ -20,16 +20,16 @@ test("authenticate raw webhook bytes and reject tampering and stale or future at
     .update(body)
     .digest("hex");
   const headers = {
-    "pactora-time": time,
-    "pactora-signature": signature,
-    "pactora-id": id,
+    "ownvero-sign-time": time,
+    "ownvero-sign-signature": signature,
+    "ownvero-sign-id": id,
   };
   const check = (update = {}, clock = now, raw = body) =>
     verifyWebhook(secret, { ...headers, ...update }, raw, clock);
   assert.equal(check().delivery, id);
   assert.equal(check().event.id, doc);
-  assert.throws(() => check({ "pactora-id": randomUUID() }));
-  assert.throws(() => check({ "pactora-signature": signature.slice(1) }));
+  assert.throws(() => check({ "ownvero-sign-id": randomUUID() }));
+  assert.throws(() => check({ "ownvero-sign-signature": signature.slice(1) }));
   assert.throws(() => check({}, now, Buffer.from(body.toString() + " ")));
   assert.throws(() => check({}, now + 301));
   assert.throws(() => check({}, now - 301));

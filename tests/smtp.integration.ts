@@ -34,7 +34,7 @@ test(
     t.after(() => sink.close());
     const port = (sink.server.address() as { port: number }).port;
     const db = process.env.SMTP_TEST_URL || "";
-    assert.equal(new URL(db).pathname, "/pactora_smtp_test");
+    assert.equal(new URL(db).pathname, "/ownvero_sign_smtp_test");
     Object.assign(process.env, {
       DATABASE_URL: db,
       SMTP_URL: "smtp://127.0.0.1:" + port,

@@ -133,13 +133,13 @@ export function calendarFile(events: CalendarEvent[], now = new Date()) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//PACTORA//Agreement Calendar//EN",
+    "PRODID:-//Ownvero-Sign//Agreement Calendar//EN",
   ];
   for (const e of events) {
     const label = e.task ? `${e.task} · ${e.title}` : e.title;
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${encodeURIComponent(e.id)}@pactora.local`,
+      `UID:${encodeURIComponent(e.id)}@ownvero-sign.local`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${e.date.replaceAll("-", "")}`,
       `SUMMARY:${e.kind} · ${escapeText(label)}`,

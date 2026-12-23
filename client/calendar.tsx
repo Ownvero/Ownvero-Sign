@@ -30,7 +30,7 @@ function save(events: CalendarEvent[], month: string) {
   link.href = URL.createObjectURL(
     new Blob([calendarFile(events)], { type: "text/calendar;charset=utf-8" }),
   );
-  link.download = `pactora-${month}.ics`;
+  link.download = `ownvero-sign-${month}.ics`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

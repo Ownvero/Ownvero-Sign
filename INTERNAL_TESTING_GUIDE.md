@@ -8,12 +8,12 @@ Verify the archive hash against a separately obtained copy of the accompanying S
 
 ## Start a fresh installation
 
-**Linux AMD64 or Mac with local tools.** Install Node 22.22 or newer with npm and PostgreSQL 17 server tools. On Linux install bubblewrap and util-linux and check user namespace support. From an interactive terminal in the source directory run `npm run local`. The Mac entry point is **Start Pactora.command**. Wait for the URL and first-run code. Keep the terminal open. The first run downloads locked packages. Press Ctrl+C once to stop both services. Run the same command to resume. See the [local guide](docs/LOCAL.md) for private storage, port conflicts and recovery. Mac decoding has weaker isolation.
+**Linux AMD64 or Mac with local tools.** Install Node 22.22 or newer with npm and PostgreSQL 17 server tools. On Linux install bubblewrap and util-linux and check user namespace support. From an interactive terminal in the source directory run `npm run local`. The Mac entry point is **Start Ownvero Sign.command**. Wait for the URL and first-run code. Keep the terminal open. The first run downloads locked packages. Press Ctrl+C once to stop both services. Run the same command to resume. See the [local guide](docs/LOCAL.md) for private storage, port conflicts and recovery. Mac decoding has weaker isolation.
 
-**Linux AMD64 with prebuilt images.** Use a current Docker Engine, Compose with inline config support, and Node for the one-time key generator. Check that the local tags `pactora:rc1` and `pactora-postgres:17-rc1` are free before loading. Keep the image archive next to the extracted source directory. On a new machine with no previous installation run the following from that directory.
+**Linux AMD64 with prebuilt images.** Use a current Docker Engine, Compose with inline config support, and Node for the one-time key generator. Check that the local tags `ownvero_sign:rc1` and `ownvero-sign-postgres:17-rc1` are free before loading. Keep the image archive next to the extracted source directory. On a new machine with no previous installation run the following from that directory.
 
 ```sh
-docker load -i ../Pactora-2.0.0-rc.1-linux-amd64-images.tar.gz
+docker load -i ../Ownvero-Sign-2.0.0-rc.1-linux-amd64-images.tar.gz
 node scripts/init-compose.mjs
 docker compose -f compose.yaml -f compose.prebuilt.yaml config --quiet
 docker compose -f compose.yaml -f compose.prebuilt.yaml up --no-build --pull never -d --wait

@@ -236,7 +236,7 @@ export function payments(app: Express) {
           success_url: origin + "/payment-return",
           cancel_url: origin + "/payment-return",
         },
-        { idempotencyKey: "pactora-" + d.id + "-" + d.digest },
+        { idempotencyKey: "ownvero-sign-" + d.id + "-" + d.digest },
       );
       check(
         session.livemode === cfg.live &&

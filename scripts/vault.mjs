@@ -28,7 +28,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const version = "PACTORA/backup/1";
+const version = "Ownvero-Sign/backup/1";
 const chunkSize = 1024 * 1024;
 const files = ["database.dump", "manifest.tsv", "SHA256SUMS"];
 const digest = () => createHash("sha256");
@@ -266,7 +266,7 @@ function main([action, ...args]) {
     unseal(...args);
     return "Backup authenticated and decrypted. Protect all plaintext files.";
   }
-  const dir = mkdtempSync(join(tmpdir(), "pactora-private-"));
+  const dir = mkdtempSync(join(tmpdir(), "ownvero-sign-private-"));
   const staging = join(dir, "snapshot");
   try {
     if (action === "backup" && args.length === 2) {

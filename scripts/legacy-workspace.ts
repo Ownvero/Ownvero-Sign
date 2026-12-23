@@ -183,7 +183,7 @@ export async function stageWorkspace(
   const promotions = await planPromotions(v2, org, selection);
   const digest = sha(
     sorted({
-      format: "PACTORA-V1.2-workspace-1",
+      format: "Ownvero-Sign-V1.2-workspace-1",
       sourceOrg,
       org,
       owner,

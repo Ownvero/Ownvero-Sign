@@ -51,19 +51,19 @@ export async function init() {
     // Even ALTER ... IF NOT EXISTS takes an exclusive lock. Avoid running it
     // against active requests when another instance has applied this build.
     await db.query(
-      "create table if not exists pactora_schema(singleton boolean primary key check(singleton), fingerprint text not null)",
+      "create table if not exists ownvero_sign_schema(singleton boolean primary key check(singleton), fingerprint text not null)",
     );
     if (
       await one(
         db,
-        "select 1 from pactora_schema where singleton and fingerprint=$1",
+        "select 1 from ownvero_sign_schema where singleton and fingerprint=$1",
         [digest],
       )
     )
       return;
     for (const statement of schema) await db.query(statement);
     await db.query(
-      "insert into pactora_schema values(true,$1) on conflict(singleton) do update set fingerprint=excluded.fingerprint",
+      "insert into ownvero_sign_schema values(true,$1) on conflict(singleton) do update set fingerprint=excluded.fingerprint",
       [digest],
     );
   });

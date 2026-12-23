@@ -151,7 +151,7 @@ test(
     await once(server, "listening");
     const address = server.address();
     assert(address && typeof address === "object");
-    const folder = await mkdtemp(resolve(tmpdir(), "pactora-"));
+    const folder = await mkdtemp(resolve(tmpdir(), "ownvero-sign-"));
     t.after(() => rm(folder, { recursive: true, force: true }));
     const probe = resolve(folder, "check.mjs");
     await writeFile(

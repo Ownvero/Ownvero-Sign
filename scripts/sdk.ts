@@ -48,7 +48,7 @@ const createInput = z.strictObject({
   draft: draftSchema,
   parent: z.uuid().optional(),
 });
-export class PactoraError extends Error {
+export class OwnveroSignError extends Error {
   constructor(readonly status: number) {
     super(`Ownvero Sign request failed (HTTP ${status})`);
   }
@@ -56,7 +56,7 @@ export class PactoraError extends Error {
 
 // No custom fetch destinations or arbitrary headers. Refuse redirects before
 // sending a credential, and keep remote error bodies out of logs.
-export function pactora(origin: string, key: string) {
+export function ownveroSign(origin: string, key: string) {
   const server = new URL(origin);
   if (
     server.origin !== origin ||
@@ -84,13 +84,13 @@ export function pactora(origin: string, key: string) {
               "content-type": "application/json",
             }
           : {}),
-        ...(options?.statusOnly ? { "pactora-require-status-scope": "1" } : {}),
+        ...(options?.statusOnly ? { "ownvero-sign-require-status-scope": "1" } : {}),
       },
       body: options?.body,
     });
     if (!response.ok) {
       await response.body?.cancel();
-      throw new PactoraError(response.status);
+      throw new OwnveroSignError(response.status);
     }
     const reader = response.body?.getReader();
     if (!reader) throw Error("Missing response");

@@ -13,10 +13,10 @@ const target = new URL(process.env.SCALE_DATABASE_URL || "");
 assert(
   target.protocol === "postgresql:" &&
     target.hostname === "127.0.0.1" &&
-    target.pathname === "/pactora_scale_test" &&
+    target.pathname === "/ownvero_sign_scale_test" &&
     !target.search &&
     !target.hash,
-  "Use a new private loopback pactora_scale_test database",
+  "Use a new private loopback ownvero_sign_scale_test database",
 );
 Object.assign(process.env, {
   DATABASE_URL: target.href,

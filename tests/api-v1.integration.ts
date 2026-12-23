@@ -82,27 +82,27 @@ test("v1 service status isolates tenants and requires intact completed evidence"
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { PactoraError, pactora } from "../scripts/sdk.js";
+import { OwnveroSignError, ownveroSign } from "../scripts/sdk.js";
 import { statusServer } from "../scripts/mcp.js";
 
 test("SDK retries only by explicit key, and stdio tools can read only allowed statuses", async () => {
   const a = await register();
   const status = await a("settings/key", { scope: "status" });
   const write = await a("settings/key", { scope: "draft" });
-  const sdk = pactora(url, write.key);
+  const sdk = ownveroSign(url, write.key);
   const key = randomUUID(),
     input = { draft: { title: "Do not disclose", body: "Private manuscript" } };
   const { id } = await sdk.createDraft(input, key);
   assert.equal((await sdk.createDraft(input, key)).id, id);
   await assert.rejects(
     sdk.createDraft({ draft: { title: "Changed" } }, key),
-    (e: unknown) => e instanceof PactoraError && e.status === 409,
+    (e: unknown) => e instanceof OwnveroSignError && e.status === 409,
   );
   await assert.rejects(
     sdk.status(id, true),
-    (e: unknown) => e instanceof PactoraError && e.status === 403,
+    (e: unknown) => e instanceof OwnveroSignError && e.status === 403,
   );
-  assert.throws(() => pactora("http://untrusted.example", status.key));
+  assert.throws(() => ownveroSign("http://untrusted.example", status.key));
   assert.throws(() => statusServer(url, status.key, []));
   const rpc = (method: string, params?: unknown, id?: number) =>
     `${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`;
@@ -113,9 +113,9 @@ test("SDK retries only by explicit key, and stdio tools can read only allowed st
   const child = spawn(process.execPath, ["--import", "tsx", "scripts/mcp.ts"], {
     env: {
       PATH: process.env.PATH,
-      PACTORA_ORIGIN: url,
-      PACTORA_STATUS_KEY: status.key,
-      PACTORA_DOCUMENT_IDS: id,
+      OWNVERO_SIGN_ORIGIN: url,
+      OWNVERO_SIGN_STATUS_KEY: status.key,
+      OWNVERO_SIGN_DOCUMENT_IDS: id,
     },
     stdio: "pipe",
   });
@@ -158,6 +158,6 @@ test("SDK retries only by explicit key, and stdio tools can read only allowed st
   await a("settings/revoke-keys", {});
   await assert.rejects(
     sdk.status(id),
-    (e: unknown) => e instanceof PactoraError && e.status === 401,
+    (e: unknown) => e instanceof OwnveroSignError && e.status === 401,
   );
 });

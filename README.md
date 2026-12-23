@@ -10,7 +10,7 @@ Try it with the [demonstration businesses](docs/DEMO.md). See the [capability ma
 
 ## Start on your computer
 
-On a Mac, open **Start Pactora.command** from a trusted, extracted copy. From a terminal on macOS or Linux, run the following in the project folder.
+On a Mac, open **Start Ownvero Sign.command** from a trusted, extracted copy. From a terminal on macOS or Linux, run the following in the project folder.
 
 ```sh
 npm run local
@@ -29,12 +29,12 @@ Use Node 22.23.4, npm, OpenSSL and PostgreSQL 17. Run in the directory containin
 ```sh
 npm ci
 npm run build
-createdb pactora_eval
+createdb ownvero_sign_eval
 (
   set -euC
   umask 077
   {
-    printf 'DATABASE_URL=postgresql://localhost/pactora_eval\n'
+    printf 'DATABASE_URL=postgresql://localhost/ownvero_sign_eval\n'
     printf 'APP_URL=http://127.0.0.1:4317\n'
     printf 'SECRET=%s\n' "$(openssl rand -hex 32)"
     printf 'ENCRYPTION_KEYS=%s\n' "$(openssl rand -hex 32)"

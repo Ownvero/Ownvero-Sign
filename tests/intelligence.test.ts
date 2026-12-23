@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { draftSchema } from "../shared/model.js";
 const target = process.env.INTELLIGENCE_TEST_URL;
 if (target) {
-  assert.equal(new URL(target).pathname, "/pactora_intelligence_test");
+  assert.equal(new URL(target).pathname, "/ownvero_sign_intelligence_test");
   process.env.DATABASE_URL = target;
 }
 const { extract, compare, modelReview, modelConfig, findLines, intelligence } =
@@ -135,7 +135,7 @@ test(
       local(`http://127.0.0.1:${address.port}/api/intelligence/${path}`, {
         method: "POST",
         headers: {
-          cookie: `pactora=${raw}`,
+          cookie: `ownvero_sign=${raw}`,
           "content-type": "application/json",
         },
         body: JSON.stringify(body),

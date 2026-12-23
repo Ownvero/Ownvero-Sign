@@ -218,7 +218,7 @@ test("owner creates, requests approval and sends, separate browsers review and s
       const download = page.waitForEvent("download");
       await page.getByRole("button", { name: /Export month/ }).click();
       const file = await download;
-      expect(file.suggestedFilename()).toBe("pactora-2030-11.ics");
+      expect(file.suggestedFilename()).toBe("ownvero-sign-2030-11.ics");
       const { readFile } = await import("node:fs/promises");
       expect(await readFile(await file.path(), "utf8")).toContain(
         "DTSTART;VALUE=DATE:20301115",

@@ -7,7 +7,7 @@ services:
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
     environment:
-      POSTGRES_DB: pactora
+      POSTGRES_DB: ownvero_sign
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a unique database administrator password}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set a separate hex password for the application role}
     volumes:
@@ -17,7 +17,7 @@ services:
         target: /docker-entrypoint-initdb.d/10-role.sql
     networks: [private]
     healthcheck:
-      test: ["CMD-SHELL", "PGPASSWORD=\"$${APP_DB_PASSWORD}\" psql -Xw -h 127.0.0.1 -U pactora -d pactora -c 'SELECT 1' >/dev/null"]
+      test: ["CMD-SHELL", "PGPASSWORD=\"$${APP_DB_PASSWORD}\" psql -Xw -h 127.0.0.1 -U ownvero_sign -d ownvero_sign -c 'SELECT 1' >/dev/null"]
       interval: 5s
       timeout: 5s
       retries: 15
@@ -63,7 +63,7 @@ services:
       SHARED_LIMITS: "true"
       SIGNING_POLICIES: ${SIGNING_POLICIES-handoff,access,email,member}
       PARSER_SIDECAR: "true"
-      DATABASE_URL: postgresql://pactora:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@db:5432/pactora
+      DATABASE_URL: postgresql://ownvero_sign:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@db:5432/ownvero_sign
       SECRET: ${SECRET:?Set a stable 32-byte hex secret}
       ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:?Set a dedicated encryption key. See docs/KEYS.md before upgrading}
       EVIDENCE_SEED: ${EVIDENCE_SEED:?Set a separate Ed25519 seed}
@@ -114,5 +114,5 @@ configs:
   database_role:
     content: |
       \getenv password APP_DB_PASSWORD
-      CREATE ROLE pactora LOGIN PASSWORD :'password';
-      ALTER DATABASE pactora OWNER TO pactora;
+      CREATE ROLE ownvero_sign LOGIN PASSWORD :'password';
+      ALTER DATABASE ownvero_sign OWNER TO ownvero_sign;

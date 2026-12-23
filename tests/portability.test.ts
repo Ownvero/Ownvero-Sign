@@ -12,7 +12,7 @@ test("the scheduled worker rejects missing or incorrect credentials before touch
   delete process.env.VERCEL_ENV;
   process.env.SECRET = randomBytes(32).toString("hex");
   process.env.APP_URL = "https://example.test";
-  const { default: handler } = await import("../api/pactora.js");
+  const { default: handler } = await import("../api/ownvero-sign.js");
   const server = createServer(handler).listen(0, "127.0.0.1");
   t.after(() => {
     server.close();
@@ -46,7 +46,7 @@ test("the platform maps API, worker, embedded page and health to the same packag
     assert(
       config.rewrites.some(
         (r: { source: string; destination: string }) =>
-          r.source === source && r.destination === "/api/pactora",
+          r.source === source && r.destination === "/api/ownvero-sign",
       ),
     );
   }
@@ -61,7 +61,7 @@ test("the platform maps API, worker, embedded page and health to the same packag
     "dist/web/index.html",
   ]) {
     assert(
-      matchesGlob(path, config.functions["api/pactora.ts"].includeFiles),
+      matchesGlob(path, config.functions["api/ownvero-sign.ts"].includeFiles),
       path,
     );
   }

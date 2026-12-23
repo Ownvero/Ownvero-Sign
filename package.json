@@ -1,5 +1,5 @@
 {
- "name": "pactora",
+ "name": "ownvero-sign",
  "version": "2.0.0-rc.1",
  "private": true,
  "license": "MIT",
@@ -8,7 +8,7 @@
   "node": ">=22.22"
  },
  "scripts": {
-  "local": "sh 'Start Pactora.command'",
+  "local": "sh 'Start Ownvero Sign.command'",
   "dev": "npm run build && npm start",
   "build": "tsc --noEmit && vite build && tsc -p tsconfig.server.json",
   "start": "node --env-file-if-exists=.env dist/server/index.js",

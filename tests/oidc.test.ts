@@ -12,7 +12,7 @@ import { Secret, TOTP } from "otpauth";
 import express from "express";
 const target = process.env.OIDC_TEST_URL;
 if (target) {
-  assert.equal(new URL(target).pathname, "/pactora_oidc_test");
+  assert.equal(new URL(target).pathname, "/ownvero_sign_oidc_test");
   process.env.DATABASE_URL = target;
 }
 process.env.SECRET = randomBytes(32).toString("hex");
@@ -172,7 +172,7 @@ test(
     const start = async (user?: string) => {
       const result = await post(
         user ? "link" : "start",
-        user ? `pactora=${user}` : "",
+        user ? `ownvero_sign=${user}` : "",
         user ? { password: pass, consent: true } : {},
       );
       assert.equal(result.status, 200);
@@ -225,7 +225,7 @@ test(
       );
     tamper = "";
     const login = await callback(await start());
-    assert.match(login.headers.get("set-cookie") || "", /pactora=/);
+    assert.match(login.headers.get("set-cookie") || "", /ownvero_sign=/);
     const factor = new TOTP({ secret: new Secret({ size: 20 }) });
     await pool.query("update members set mfa=$1 where id=$2", [
       encrypt(factor.secret.base32),
@@ -233,22 +233,22 @@ test(
     ]);
     const pending = await callback(await start());
     assert.equal(pending.headers.get("location"), "/#/Home/sso-code");
-    assert.doesNotMatch(pending.headers.get("set-cookie") || "", /pactora=/);
+    assert.doesNotMatch(pending.headers.get("set-cookie") || "", /ownvero_sign=/);
     const ticket =
       pending.headers
         .getSetCookie()
-        .find((s) => s.startsWith("pactora_factor="))
+        .find((s) => s.startsWith("ownvero_sign_factor="))
         ?.split(";")[0] || "";
     assert.equal((await post("mfa", ticket, { code: "invalid" })).status, 401);
     const used = factor.generate();
     const done = await post("mfa", ticket, { code: used });
-    assert.match(done.headers.get("set-cookie") || "", /pactora=/);
+    assert.match(done.headers.get("set-cookie") || "", /ownvero_sign=/);
     assert.equal(
       (await post("mfa", ticket, { code: factor.generate() })).status,
       401,
     );
     const unlink = (code: string) =>
-      post("unlink", `pactora=${raw}`, { consent: true, password: pass, code });
+      post("unlink", `ownvero_sign=${raw}`, { consent: true, password: pass, code });
     assert.equal((await unlink(used)).status, 401);
     assert.equal(
       (await unlink(factor.generate({ timestamp: Date.now() + 30000 }))).status,

@@ -10,15 +10,15 @@ export function verifyWebhook(
   body: Buffer,
   now = Math.floor(Date.now() / 1000),
 ) {
-  const delivery = z.uuid().parse(headers["pactora-id"]);
+  const delivery = z.uuid().parse(headers["ownvero-sign-id"]);
   const time = z
     .string()
     .regex(/^\d{10}$/)
-    .parse(headers["pactora-time"]);
+    .parse(headers["ownvero-sign-time"]);
   const signature = z
     .string()
     .regex(/^[a-f0-9]{64}$/)
-    .parse(headers["pactora-signature"]);
+    .parse(headers["ownvero-sign-signature"]);
   if (secret.length < 32 || Math.abs(now - Number(time)) > 300)
     throw Error("Invalid secret or timestamp");
   const expected = createHmac("sha256", secret)
@@ -45,7 +45,7 @@ export async function receiveWebhook(
 ) {
   const { delivery, event } = verifyWebhook(secret, headers, raw);
   const result = await db.query(
-    "insert into pactora_inbox(delivery,event) values($1,$2) on conflict (delivery) do nothing",
+    "insert into ownvero_sign_inbox(delivery,event) values($1,$2) on conflict (delivery) do nothing",
     [delivery, event],
   );
   return { delivery, received: result.rowCount === 1 };

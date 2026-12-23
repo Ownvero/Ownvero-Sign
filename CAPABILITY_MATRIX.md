@@ -2,7 +2,7 @@
 
 ## 14 December 2026 · 2.0.0-rc.1 engineering scope
 
-This section covers the implementation through [8459354](https://github.com/kierantrestain/PACTORA/tree/8459354a7a340556b1306638dc451c5cd02781ff). The links identify code and regression cases. See [the build report](FINAL_BUILD_REPORT.md) for the tested revision, executed checks and deployment limits. [Open defects](DEFECT_REGISTER.md) govern release decisions. No independent legal, provider, migration or commercial approval is implied.
+This section covers the implementation through [8459354](https://github.com/kierantrestain/Ownvero-Sign/tree/8459354a7a340556b1306638dc451c5cd02781ff). The links identify code and regression cases. See [the build report](FINAL_BUILD_REPORT.md) for the tested revision, executed checks and deployment limits. [Open defects](DEFECT_REGISTER.md) govern release decisions. No independent legal, provider, migration or commercial approval is implied.
 
 The [recovery record](BUILD_PROGRESS.md) covers the unchanged alpha.2 baseline at `e1a4144`, including 64 passing checks, independent PDF verification and 27 restored tables. Those totals belong to the historical schema.
 
@@ -28,7 +28,7 @@ The [recovery record](BUILD_PROGRESS.md) covers the unchanged alpha.2 baseline a
 
 ## Historical snapshot · 12 December 2026 · 2.0.0-alpha.2
 
-The table below records the earlier release decision and its original limitations. For the corresponding historical versions of the linked files, use [checkpoint e1a4144](https://github.com/kierantrestain/PACTORA/tree/e1a4144f4be7113bd894853bc8953be2ba47c0c6).
+The table below records the earlier release decision and its original limitations. For the corresponding historical versions of the linked files, use [checkpoint e1a4144](https://github.com/kierantrestain/Ownvero-Sign/tree/e1a4144f4be7113bd894853bc8953be2ba47c0c6).
 
 Scope as of 12 December 2026. **VERIFIED** means the named case ran successfully in isolation. **PARTIAL** marks narrower behaviour or incomplete coverage. **MISSING** marks functionality absent from this build. **BLOCKED** indicates a dependency or environment needed to verify the claim. **NOT APPLICABLE** identifies deliberate exclusions from the brief. A passing local case offers no assurance about production scale, provider behaviour or legal status.
 

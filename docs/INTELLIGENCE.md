@@ -48,7 +48,7 @@ Embedding search accepts up to 64 selected lines and 12,000 characters. It compa
 
 ## Evaluation and reproduction
 
-Run the following with the disposable PostgreSQL setup from [TESTING.md](TESTING.md). The database case needs INTELLIGENCE_TEST_URL pointing at a database named pactora_intelligence_test with server/schema.sql applied. Browser checks need a fresh local test server with multiple workspace creation enabled.
+Run the following with the disposable PostgreSQL setup from [TESTING.md](TESTING.md). The database case needs INTELLIGENCE_TEST_URL pointing at a database named ownvero_sign_intelligence_test with server/schema.sql applied. Browser checks need a fresh local test server with multiple workspace creation enabled.
 
 ```sh
 node --import tsx --test tests/analysis.test.ts tests/analysis-holdout.test.ts tests/intelligence.test.ts

@@ -2,7 +2,7 @@
 
 # Security review for Ownvero Sign alpha.2
 
-12 December 2026 · Application commit [f8119cc](https://github.com/kierantrestain/PACTORA/commit/f8119cc6363d176707e3e16392c9bcd2db4ab402)
+12 December 2026 · Application commit [f8119cc](https://github.com/kierantrestain/Ownvero-Sign/commit/f8119cc6363d176707e3e16392c9bcd2db4ab402)
 
 **Keep this build on an isolated computer with synthetic data.** The review covered source code and local behaviour for onboarding, authentication, independent workspaces, the delivery queue, uploads, recipient actions and restored evidence. It provides no independent penetration test, compliance determination or provider assurance. Severity below describes impact if exposed to real customers.
 

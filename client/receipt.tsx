@@ -8,13 +8,13 @@ type SignedReceipt = { payload: string; publicKey: string; signature: string };
 const destination = () => location.origin + "/#/receipt";
 function saveKey(retrieval: string) {
   const text = [
-    "Private Pactora retrieval key",
+    "Private Ownvero Sign retrieval key",
     "Keep this file confidential. Anyone with it can obtain your receipt and completed PDF.",
     "To check your request, open the address below and select this file.",
     destination(),
     retrieval,
   ].join("\n");
-  saveFile(new Blob([text], { type: "text/plain" }), "pactora-private-key.txt");
+  saveFile(new Blob([text], { type: "text/plain" }), "ownvero-sign-private-key.txt");
 }
 
 export function PrivateKey({ retrieval }: { retrieval: string }) {
@@ -117,7 +117,7 @@ export function DecisionFiles({
             const data = await check();
             saveFile(
               new Blob([JSON.stringify(data)], { type: "application/json" }),
-              "pactora-receipt.json",
+              "ownvero-sign-receipt.json",
             );
           })
         }

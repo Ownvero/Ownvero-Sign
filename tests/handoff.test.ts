@@ -3,7 +3,7 @@ import test from "node:test";
 import { prepareHandoff } from "../scripts/handoff.js";
 
 const quote = {
-  source: "OVELIO",
+  source: "Ownvero CRM",
   workspace: "one",
   record: "quote-1",
   revision: "1",
@@ -57,7 +57,7 @@ test("deal quote handoff reconciles every line, rejects rounding differences and
 });
 test("approved contact handoff omits unreviewed or inferred channels", () => {
   const source = {
-    source: "PROSPECTRA",
+    source: "Ownvero Leads",
     workspace: "one",
     record: "lead-1",
     revision: "1",

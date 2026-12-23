@@ -1,10 +1,10 @@
 services:
   db:
-    image: pactora-postgres:17-rc1
+    image: ownvero-sign-postgres:17-rc1
     pull_policy: never
   app:
-    image: pactora:rc1
+    image: ownvero_sign:rc1
     pull_policy: never
   parser:
-    image: pactora:rc1
+    image: ownvero_sign:rc1
     pull_policy: never

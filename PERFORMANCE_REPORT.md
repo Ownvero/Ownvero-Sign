@@ -6,7 +6,7 @@
 
 ## Stored agreement search
 
-The [catalogue](server/catalogue.ts), [HTTP regression](tests/catalogue.integration.ts) and [sizing script](scripts/scale.ts) tested at `507a84da3ae8b9c25997a1e19f446e2776f662f7` are byte-identical to the files integrated in [bc0b121](https://github.com/kierantrestain/PACTORA/commit/bc0b1212575c79a8fb1669473bee403476e8dcfe). The measurements cover these files in the specialist checkout. The integrated application has additional changes.
+The [catalogue](server/catalogue.ts), [HTTP regression](tests/catalogue.integration.ts) and [sizing script](scripts/scale.ts) tested at `507a84da3ae8b9c25997a1e19f446e2776f662f7` are byte-identical to the files integrated in [bc0b121](https://github.com/kierantrestain/Ownvero-Sign/commit/bc0b1212575c79a8fb1669473bee403476e8dcfe). The measurements cover these files in the specialist checkout. The integrated application has additional changes.
 
 Each cell below shows **p50 / p95 in milliseconds** across 20 sequential, authenticated, loopback HTTP reads. Timing includes reading and decoding JSON. The percentiles use nearest ranks 10 and 19. The unique reference varied across the corpus. The common query used `q=inspection&status=Draft`. The page read followed the first cursor without a term filter. Each page holds at most 50 summaries under the default limit.
 
@@ -35,7 +35,7 @@ PostgreSQL inserted the first 10,000 fixture rows in 1,553 ms and the next 90,00
 
 ## Repeat locally
 
-Use a private disposable PostgreSQL 17 cluster, with no provider configuration or real users. Set SCALE_DATABASE_URL privately to a PostgreSQL connection URL using the postgresql scheme, host 127.0.0.1 and an empty database named pactora_scale_test. Reserve space for the database, WAL and maintenance overhead. Run from a trusted checkout after npm ci.
+Use a private disposable PostgreSQL 17 cluster, with no provider configuration or real users. Set SCALE_DATABASE_URL privately to a PostgreSQL connection URL using the postgresql scheme, host 127.0.0.1 and an empty database named ownvero_sign_scale_test. Reserve space for the database, WAL and maintenance overhead. Run from a trusted checkout after npm ci.
 
 ```sh
 node --import tsx scripts/scale.ts 1000000
@@ -45,7 +45,7 @@ The command emits JSON lines for the environment and each level. For a smaller r
 
 ## Integrated workload on 14 December
 
-Application [b312ac1](https://github.com/kierantrestain/PACTORA/commit/b312ac1a1ddf5cfc61f2624baf0fb98f4d07051e) ran on a shared Linux AMD64 host with Node 24.22.3 and PostgreSQL 17.12. Browser and build work competed for the same resources. The catalogue query code was retained. The status filter now also accepts Scheduled, and the command palette uses the paged endpoint. The earlier million-row benchmark did not exercise the final UI.
+Application [b312ac1](https://github.com/kierantrestain/Ownvero-Sign/commit/b312ac1a1ddf5cfc61f2624baf0fb98f4d07051e) ran on a shared Linux AMD64 host with Node 24.22.3 and PostgreSQL 17.12. Browser and build work competed for the same resources. The catalogue query code was retained. The status filter now also accepts Scheduled, and the command palette uses the paged endpoint. The earlier million-row benchmark did not exercise the final UI.
 
 | Operation in the [HTTP fixture](tests/bench.integration.ts) | Elapsed milliseconds |
 |---|---|

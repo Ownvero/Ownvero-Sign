@@ -17,13 +17,13 @@ test(
   async (t) => {
     if (!source || !target)
       throw new Error("Set both migration test databases");
-    assert.equal(new URL(source).pathname, "/pactora_v1_migration_fixture");
-    assert.equal(new URL(target).pathname, "/pactora_migration_test");
+    assert.equal(new URL(source).pathname, "/ownvero_sign_v1_migration_fixture");
+    assert.equal(new URL(target).pathname, "/ownvero_sign_migration_test");
     const a = new pg.Client({ connectionString: source }),
       b = new pg.Client({ connectionString: target });
     await a.connect();
     await b.connect();
-    const root = await mkdtemp(join(tmpdir(), "pactora-transition-"));
+    const root = await mkdtemp(join(tmpdir(), "ownvero-sign-transition-"));
     const sourceOrg = randomUUID(),
       foreign = randomUUID(),
       org = randomUUID(),

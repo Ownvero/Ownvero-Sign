@@ -21,28 +21,28 @@ set -eu
 export APP_URL=http://127.0.0.1:4317
 export SECRET="$(openssl rand -hex 32)"
 export SETUP_KEY="$(openssl rand -hex 32)"
-export DATABASE_URL="$TEST_BASE/pactora_test"
-export MAILBOX_TEST_URL="$TEST_BASE/pactora_mail_test"
-export OIDC_TEST_URL="$TEST_BASE/pactora_oidc_test"
-export INTELLIGENCE_TEST_URL="$TEST_BASE/pactora_intelligence_test"
-export SMTP_TEST_URL="$TEST_BASE/pactora_smtp_test"
-export BENCHMARK_URL="$TEST_BASE/pactora_benchmark_test"
-export V1_TEST_URL="$TEST_BASE/pactora_v1_migration_fixture"
-export MIGRATION_TEST_URL="$TEST_BASE/pactora_migration_test"
-for db in pactora_test pactora_mail_test pactora_oidc_test pactora_intelligence_test pactora_smtp_test pactora_benchmark_test pactora_migration_test pactora_browser_test
+export DATABASE_URL="$TEST_BASE/ownvero_sign_test"
+export MAILBOX_TEST_URL="$TEST_BASE/ownvero_sign_mail_test"
+export OIDC_TEST_URL="$TEST_BASE/ownvero_sign_oidc_test"
+export INTELLIGENCE_TEST_URL="$TEST_BASE/ownvero_sign_intelligence_test"
+export SMTP_TEST_URL="$TEST_BASE/ownvero_sign_smtp_test"
+export BENCHMARK_URL="$TEST_BASE/ownvero_sign_benchmark_test"
+export V1_TEST_URL="$TEST_BASE/ownvero_sign_v1_migration_fixture"
+export MIGRATION_TEST_URL="$TEST_BASE/ownvero_sign_migration_test"
+for db in ownvero_sign_test ownvero_sign_mail_test ownvero_sign_oidc_test ownvero_sign_intelligence_test ownvero_sign_smtp_test ownvero_sign_benchmark_test ownvero_sign_migration_test ownvero_sign_browser_test
 do
   createdb "$db"
   psql -X -v ON_ERROR_STOP=1 -d "$db" -f server/schema.sql
 done
-createdb pactora_v1_migration_fixture
+createdb ownvero_sign_v1_migration_fixture
 ```
 
-Apply the [44 V1.2.0 migration files](https://github.com/Ownvero/PACTORA/tree/6a3b00286aa1dad75062e63cc7db8c1e2793c23f/db/migrations) in filename order to **pactora_v1_migration_fixture only**. Use a separate checkout of that revision and set V1_CHECKOUT to its path. This initialises an empty test schema. No customer backup is needed.
+Apply the [44 V1.2.0 migration files](https://github.com/Ownvero/PACTORA/tree/6a3b00286aa1dad75062e63cc7db8c1e2793c23f/db/migrations) in filename order to **ownvero_sign_v1_migration_fixture only**. Use a separate checkout of that revision and set V1_CHECKOUT to its path. This initialises an empty test schema. No customer backup is needed.
 
 ```sh
 for file in "$V1_CHECKOUT"/db/migrations/*.sql
 do
-  psql -X -v ON_ERROR_STOP=1 -d pactora_v1_migration_fixture -f "$file"
+  psql -X -v ON_ERROR_STOP=1 -d ownvero_sign_v1_migration_fixture -f "$file"
 done
 npm test
 npm run test:db
@@ -58,7 +58,7 @@ Start the compiled server against the browser database in this shell.
 
 ```sh
 export ENCRYPTION_KEYS="$(openssl rand -hex 32)" EVIDENCE_SEED="$(openssl rand -hex 32)"
-ALLOW_MULTIPLE_WORKSPACES=true DATABASE_URL="$TEST_BASE/pactora_browser_test" npm start
+ALLOW_MULTIPLE_WORKSPACES=true DATABASE_URL="$TEST_BASE/ownvero_sign_browser_test" npm start
 ```
 
 In another terminal set the same APP_URL and temporary SETUP_KEY, then run `npm run test:e2e -- --project chromium`. Repeat for firefox and webkit, copying output/playwright privately between projects. The same filenames are reused. The tests create synthetic workspaces. Multiple workspace setup is enabled here only to isolate browser cases. The default single-owner path is exercised separately in the bootstrap suite. The browser tests also save a synthetic evidence ZIP. Never share a ZIP created with real data. They open independent browser contexts and save screenshots in output/playwright. Review the files for secrets before sharing. Stop the server after the run.

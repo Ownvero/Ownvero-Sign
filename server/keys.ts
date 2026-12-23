@@ -41,7 +41,7 @@ export function signingKey() {
   const { authority, evidence, previous } = applicationKeys();
   const seed =
     evidence ??
-    createHmac("sha256", authority).update("pactora-evidence-v1").digest();
+    createHmac("sha256", authority).update("ownvero-sign-evidence-v1").digest();
   const key = createPrivateKey({
     format: "der",
     type: "pkcs8",

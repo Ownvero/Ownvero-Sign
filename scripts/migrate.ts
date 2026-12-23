@@ -111,7 +111,7 @@ async function snapshot(v1: pg.Client, env: pg.QueryResultRow, root: string) {
     size: item.bytes.length,
   }));
   const manifest = {
-    format: "PACTORA-V1.2",
+    format: "Ownvero-Sign-V1.2",
     envelope: env,
     events,
     audit,

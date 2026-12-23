@@ -27,7 +27,7 @@ import {
 } from "./db.js";
 import type { User } from "../shared/model.js";
 export const session = (req: Request) =>
-  sha(req.headers.cookie?.match(/(?:^|; )pactora=([\w-]+)/)?.[1] || "");
+  sha(req.headers.cookie?.match(/(?:^|; )ownvero_sign=([\w-]+)/)?.[1] || "");
 const authSchema = z.object({
   email: z.email().max(200).toLowerCase(),
   password: z.string().min(12).max(256),
@@ -153,7 +153,7 @@ export function authentication(app: Express) {
       ]);
     });
     res
-      .cookie("pactora", raw, {
+      .cookie("ownvero_sign", raw, {
         httpOnly: true,
         sameSite: "strict",
         secure: origin.startsWith("https:"),
@@ -199,7 +199,7 @@ export function authentication(app: Express) {
     await tx((db) =>
       db.query("delete from sessions where hashed=$1", [session(req)]),
     );
-    res.clearCookie("pactora").json({ ok: true });
+    res.clearCookie("ownvero_sign").json({ ok: true });
   });
   app.post(
     "/api/settings/:action",
@@ -441,7 +441,7 @@ export function member(
           [sha(bearer)],
         );
         check(service, "Invalid service key", 401);
-        if (req.get("pactora-require-status-scope") === "1")
+        if (req.get("ownvero-sign-require-status-scope") === "1")
           check(service.scope === "status");
         check(
           service.scope === "draft" ||

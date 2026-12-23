@@ -281,7 +281,7 @@ function App() {
     [data, set] = useState<Dashboard | null>(),
     [doc, setDoc] = useState<RecordView>(),
     [menu, show] = useState(false),
-    [dark, theme] = useState(localStorage.pactoraTheme === "dark");
+    [dark, theme] = useState(localStorage.ownveroSignTheme === "dark");
   const [query, search] = useState<string | null>(null),
     [message, warn] = useState("");
   const { busy, run, error } = useAction();
@@ -346,7 +346,7 @@ function App() {
     });
   const props = data && { data, refresh, open, start };
   const toggle = () => {
-    localStorage.pactoraTheme = dark ? "light" : "dark";
+    localStorage.ownveroSignTheme = dark ? "light" : "dark";
     theme(!dark);
   };
   const editable = data?.user.role !== "viewer";

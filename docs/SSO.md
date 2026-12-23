@@ -25,6 +25,6 @@ To remove the link, use **Unlink identity** and confirm your local credentials. 
 
 ## Local verification
 
-Run `node --import tsx --test tests/oidc.test.ts`. For the full test, prepare a disposable database named `pactora_oidc_test` with the V2 base schema, then set `OIDC_TEST_URL` to its private PostgreSQL URL. The test creates the OIDC tables and removes its generated member records. With no explicit test URL the database case skips.
+Run `node --import tsx --test tests/oidc.test.ts`. For the full test, prepare a disposable database named `ownvero_sign_oidc_test` with the V2 base schema, then set `OIDC_TEST_URL` to its private PostgreSQL URL. The test creates the OIDC tables and removes its generated member records. With no explicit test URL the database case skips.
 
 On 12 December 2026, local tests used PostgreSQL 17.3, openid-client 6.9.1, a disposable RSA key, real RS256 ID tokens and fixture responses for discovery, JWKS and the token endpoint. Checks covered absent browser binding, expired state, replay, duplicate identity, refusal to link by email, incorrect audience and nonce, modified signatures, PKCE, local MFA and unlinking. No live identity provider was contacted. Real account linking and provider compatibility remain unverified.

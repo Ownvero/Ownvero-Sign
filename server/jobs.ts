@@ -27,7 +27,7 @@ type Outgoing = {
 function authenticate(job: Outgoing, grant?: string) {
   return mac(
     JSON.stringify([
-      "pactora:delivery:1",
+      "ownvero_sign:delivery:1",
       job.id,
       job.doc,
       job.email,
@@ -284,9 +284,9 @@ async function deliver() {
         redirect: "error",
         headers: {
           "content-type": "application/json",
-          "pactora-id": job.id,
-          "pactora-time": timestamp,
-          "pactora-signature": signature,
+          "ownvero-sign-id": job.id,
+          "ownvero-sign-time": timestamp,
+          "ownvero-sign-signature": signature,
         },
         body: text,
         signal: AbortSignal.timeout(10000),
@@ -316,7 +316,7 @@ async function deliver() {
 
         subject: "Ownvero Sign · " + job.kind,
         text,
-        messageId: "<" + job.id + "@pactora.local>",
+        messageId: "<" + job.id + "@ownvero-sign.local>",
         attachments: copy
           ? [{ filename: "agreement.pdf", content: copy.final }]
           : [],

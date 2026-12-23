@@ -4,15 +4,15 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist/web",
   "functions": {
-    "api/pactora.ts": {
+    "api/ownvero-sign.ts": {
       "includeFiles": "{assets/*.ttf,server/*.sql,dist/web/index.html,dist/server/image-worker.js,node_modules/sharp/**,node_modules/@img/**,node_modules/detect-libc/**,node_modules/semver/**}",
       "maxDuration": 150
     }
   },
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/pactora" },
-    { "source": "/health", "destination": "/api/pactora" },
-    { "source": "/embed", "destination": "/api/pactora" }
+    { "source": "/api/:path*", "destination": "/api/ownvero-sign" },
+    { "source": "/health", "destination": "/api/ownvero-sign" },
+    { "source": "/embed", "destination": "/api/ownvero-sign" }
   ],
   "headers": [
     {

@@ -1,6 +1,6 @@
 # Discovery on 12 December 2026
 
-Destination kierantrestain/PACTORA was public, empty, with main configured and no releases or refs. Its empty root commit preserves that name. Rebuild work is isolated. No old branch or release was moved.
+Destination kierantrestain/Ownvero-Sign was public, empty, with main configured and no releases or refs. Its empty root commit preserves that name. Rebuild work is isolated. No old branch or release was moved.
 
 [Ownvero/PACTORA](https://github.com/Ownvero/PACTORA) had these tips at inspection.
 

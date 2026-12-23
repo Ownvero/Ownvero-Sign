@@ -16,7 +16,7 @@ test("independent backup pin and snapshot authenticate every encrypted chunk bef
   const { generateKeys, seal, unseal } = await import(
     new URL("../scripts/vault.mjs", import.meta.url).href
   );
-  const root = mkdtempSync(join(tmpdir(), "pactora-vault-"));
+  const root = mkdtempSync(join(tmpdir(), "ownvero-sign-vault-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const first = join(root, "first"),
     second = join(root, "second");

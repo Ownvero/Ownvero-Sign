@@ -120,7 +120,7 @@ function csv(docs: Summary[]) {
       type: "text/csv",
     }),
   );
-  anchor.download = "pactora.csv";
+  anchor.download = "ownvero_sign.csv";
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
 }

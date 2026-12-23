@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url";
 import { once } from "node:events";
 import { z } from "zod";
-import { pactora } from "./sdk.js";
+import { ownveroSign } from "./sdk.js";
 
 const tool = {
   name: "agreement_status",
@@ -34,7 +34,7 @@ const versions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 export function statusServer(origin: string, key: string, documents: string[]) {
   const allowed = new Set(z.array(z.uuid()).min(1).max(500).parse(documents));
-  const client = pactora(origin, key);
+  const client = ownveroSign(origin, key);
   let initialized = false,
     ready = false;
   return async (line: string) => {
@@ -75,7 +75,7 @@ export function statusServer(origin: string, key: string, documents: string[]) {
       return ok({
         protocolVersion: versions.includes(selected) ? selected : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: "pactora-status", version: "1.0.0" },
+        serverInfo: { name: "ownvero-sign-status", version: "1.0.0" },
       });
     }
     if (!ready) return fail(-32600, "Initialize first");
@@ -109,9 +109,9 @@ export function statusServer(origin: string, key: string, documents: string[]) {
 
 async function main() {
   const handle = statusServer(
-    process.env.PACTORA_ORIGIN || "",
-    process.env.PACTORA_STATUS_KEY || "",
-    (process.env.PACTORA_DOCUMENT_IDS || "").split(","),
+    process.env.OWNVERO_SIGN_ORIGIN || "",
+    process.env.OWNVERO_SIGN_STATUS_KEY || "",
+    (process.env.OWNVERO_SIGN_DOCUMENT_IDS || "").split(","),
   );
   process.stdin.setEncoding("utf8");
   let pending = "";

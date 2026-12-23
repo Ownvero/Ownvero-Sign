@@ -2,7 +2,7 @@
 
 ## Open gates · 14 December 2026 · 2.0.0-rc.1
 
-**R01–R04 remain P0 blockers for external use or customer cutover.** R05–R12 and R14 are P1 issues. Each needs engineering work, target verification or an explicitly narrowed release scope. R13 is a quality issue. The entries below track the implementation through [8459354](https://github.com/kierantrestain/PACTORA/tree/8459354a7a340556b1306638dc451c5cd02781ff). The [build report](FINAL_BUILD_REPORT.md) records the actual test runs.
+**R01–R04 remain P0 blockers for external use or customer cutover.** R05–R12 and R14 are P1 issues. Each needs engineering work, target verification or an explicitly narrowed release scope. R13 is a quality issue. The entries below track the implementation through [8459354](https://github.com/kierantrestain/Ownvero-Sign/tree/8459354a7a340556b1306638dc451c5cd02781ff). The [build report](FINAL_BUILD_REPORT.md) records the actual test runs.
 
 | ID | Priority | Change since alpha.2 | Evidence still needed |
 |---|---|---|---|
@@ -23,7 +23,7 @@
 
 ## Historical findings · 12 December 2026 · 2.0.0-alpha.2
 
-This preserved snapshot explains the original defects and prior local fixes. The table above supersedes its open-state descriptions. Version-specific links can be read at [checkpoint e1a4144](https://github.com/kierantrestain/PACTORA/tree/e1a4144f4be7113bd894853bc8953be2ba47c0c6).
+This preserved snapshot explains the original defects and prior local fixes. The table above supersedes its open-state descriptions. Version-specific links can be read at [checkpoint e1a4144](https://github.com/kierantrestain/Ownvero-Sign/tree/e1a4144f4be7113bd894853bc8953be2ba47c0c6).
 
 The impact and priorities below apply to the evaluation build. P0 blocks public use or customer cutover. P1 needs resolution or a narrower agreed launch scope. P2 is a quality improvement. A locally resolved item can still need production monitoring.
 

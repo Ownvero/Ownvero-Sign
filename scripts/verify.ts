@@ -44,7 +44,7 @@ export function verifyReceipt(
   final?: Buffer,
 ) {
   const { pin, record } = authenticate(proof, expectedKey);
-  assert.equal(record.type, "PACTORA/decision/v1");
+  assert.equal(record.type, "Ownvero-Sign/decision/v1");
   if (final)
     assert.equal(
       hash(final),

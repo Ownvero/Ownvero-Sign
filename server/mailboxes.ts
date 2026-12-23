@@ -317,7 +317,7 @@ export function mailboxes(app: Express) {
           encrypt(verifier),
         ],
       );
-      req.res?.cookie("pactora_oauth", browser, { ...cookie, maxAge: 600000 });
+      req.res?.cookie("ownvero_sign_oauth", browser, { ...cookie, maxAge: 600000 });
       return { url };
     }),
   );
@@ -331,7 +331,7 @@ export function mailboxes(app: Express) {
       .safeParse(req.query);
     const browser = req
       .get("cookie")
-      ?.match(/(?:^|; )pactora_oauth=([\w-]+)/)?.[1];
+      ?.match(/(?:^|; )ownvero_sign_oauth=([\w-]+)/)?.[1];
     const failure = "/#/Settings/mailbox-error";
     if (!provider.success || !query.success || !browser)
       return res.redirect(303, failure);
@@ -377,7 +377,7 @@ export function mailboxes(app: Express) {
         return false;
       }
     });
-    if (linked) res.clearCookie("pactora_oauth", cookie);
+    if (linked) res.clearCookie("ownvero_sign_oauth", cookie);
     res.redirect(303, linked ? "/#/Settings" : failure);
   });
   app.post(

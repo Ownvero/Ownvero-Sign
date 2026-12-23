@@ -126,7 +126,7 @@ test("completion appends marks and produces a certificate without altering the f
 });
 
 test("real PDF byte ranges authenticate with an ephemeral operator key and fail after a byte changes", async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "pactora-pdf-"));
+  const dir = mkdtempSync(join(tmpdir(), "ownvero-sign-pdf-"));
   t.after(() => {
     rmSync(dir, { recursive: true, force: true });
     delete process.env.SEAL_PATH;

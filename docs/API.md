@@ -64,12 +64,12 @@ An [independently authenticated fingerprint](KEYS.md) in `sha256:HEX` format can
 
 The operator can set one HTTPS WEBHOOK_URL and a separate random WEBHOOK_SECRET of at least 32 characters. The endpoint receives events from **all** workspaces. It must be trusted for every tenant. Each sent or completed transition queues one notification with document UUID, event name and ISO time. The receiver must tolerate out-of-order notifications. A successful 2xx acknowledges receipt. A failure schedules a retry after 1, 2, 4, 8 and 16 minutes. A worker can reclaim an interrupted delivery after a three-minute lease.
 
-The POST body is the original UTF-8 JSON. Preserve the raw bytes. The headers are pactora-id (stable job UUID), pactora-time (Unix seconds per attempt) and pactora-signature (hex HMAC-SHA256 of the id, a dot, the time, a dot and the raw body). Reject unknown secrets, malformed values, invalid signatures and timestamps more than five minutes away. Compare in constant time before parsing. Keep the receiver clock synchronised.
+The POST body is the original UTF-8 JSON. Preserve the raw bytes. The headers are ownvero-sign-id (stable job UUID), ownvero-sign-time (Unix seconds per attempt) and ownvero-sign-signature (hex HMAC-SHA256 of the id, a dot, the time, a dot and the raw body). Reject unknown secrets, malformed values, invalid signatures and timestamps more than five minutes away. Compare in constant time before parsing. Keep the receiver clock synchronised.
 
 The [receiver helper](../scripts/webhook.ts) uses pg and Zod. Provision this table in the receiver's own database.
 
 ```sql
-create table pactora_inbox (
+create table ownvero_sign_inbox (
   delivery uuid primary key,
   event jsonb not null,
   received_at timestamptz not null default now(),
@@ -113,7 +113,7 @@ The signing page offers **Protect against an interrupted connection**. Save the 
 Verify the signed receipt offline using a separately authenticated Ed25519 public key or its SHA-256 SPKI fingerprint. Include the signed PDF to check its digest against the receipt. The installation signature attests to the recorded decision. It does not provide independent identity assurance or a trusted timestamp.
 
 ```sh
-node dist/scripts/verify.js --receipt trusted-key.pem pactora-receipt.json signed-agreement.pdf
+node dist/scripts/verify.js --receipt trusted-key.pem ownvero-sign-receipt.json signed-agreement.pdf
 ```
 ## Paged document catalogue
 

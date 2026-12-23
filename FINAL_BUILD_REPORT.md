@@ -8,11 +8,11 @@
 
 | Checkpoint | Scope |
 |---|---|
-| [e1a4144f4be7113bd894853bc8953be2ba47c0c6](https://github.com/kierantrestain/PACTORA/commit/e1a4144f4be7113bd894853bc8953be2ba47c0c6) | Recovered the remote rebuild branch and the [previous report](https://github.com/kierantrestain/PACTORA/blob/e1a4144f4be7113bd894853bc8953be2ba47c0c6/FINAL_BUILD_REPORT.md). Reproduced the 64 alpha checks and 27-table recovery locally. |
+| [e1a4144f4be7113bd894853bc8953be2ba47c0c6](https://github.com/kierantrestain/Ownvero-Sign/commit/e1a4144f4be7113bd894853bc8953be2ba47c0c6) | Recovered the remote rebuild branch and the [previous report](https://github.com/kierantrestain/Ownvero-Sign/blob/e1a4144f4be7113bd894853bc8953be2ba47c0c6/FINAL_BUILD_REPORT.md). Reproduced the 64 alpha checks and 27-table recovery locally. |
 | [6a3b00286aa1dad75062e63cc7db8c1e2793c23f](https://github.com/Ownvero/PACTORA/tree/6a3b00286aa1dad75062e63cc7db8c1e2793c23f) | V1 reference, all 44 migration files applied to disposable test clusters. No V1 writes or real customer data. |
-| [b312ac1a1ddf5cfc61f2624baf0fb98f4d07051e](https://github.com/kierantrestain/PACTORA/commit/b312ac1a1ddf5cfc61f2624baf0fb98f4d07051e) | Application, tests, dependency lock, production build, launcher and browser evidence. |
-| [730fa3597034cb2f3342cbe7c458c791476382ef](https://github.com/kierantrestain/PACTORA/commit/730fa3597034cb2f3342cbe7c458c791476382ef) | Compose parser address limit adjusted after the container runtime failed intermittent health checks. |
-| [8459354a7a340556b1306638dc451c5cd02781ff](https://github.com/kierantrestain/PACTORA/commit/8459354a7a340556b1306638dc451c5cd02781ff) | Final packaging inputs. Database backup and restore scripts now ship under the unprivileged database user. The application and test source are unchanged since b312ac1. |
+| [b312ac1a1ddf5cfc61f2624baf0fb98f4d07051e](https://github.com/kierantrestain/Ownvero-Sign/commit/b312ac1a1ddf5cfc61f2624baf0fb98f4d07051e) | Application, tests, dependency lock, production build, launcher and browser evidence. |
+| [730fa3597034cb2f3342cbe7c458c791476382ef](https://github.com/kierantrestain/Ownvero-Sign/commit/730fa3597034cb2f3342cbe7c458c791476382ef) | Compose parser address limit adjusted after the container runtime failed intermittent health checks. |
+| [8459354a7a340556b1306638dc451c5cd02781ff](https://github.com/kierantrestain/Ownvero-Sign/commit/8459354a7a340556b1306638dc451c5cd02781ff) | Final packaging inputs. Database backup and restore scripts now ship under the unprivileged database user. The application and test source are unchanged since b312ac1. |
 
 Work used six isolated specialist worktrees, reviewed integration commits and the independent rebuild branch. Verification used local resources. No hosted Actions run was requested. See [progress and continuation](BUILD_PROGRESS.md), [the source and competitor ledger](docs/RESEARCH.md) and [the capability matrix](CAPABILITY_MATRIX.md).
 

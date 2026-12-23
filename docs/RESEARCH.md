@@ -30,7 +30,7 @@ Each link pins a source file. Dates are default branch tip commit dates in UTC. 
 
 ## Competitive workflow matrix · 14 December 2026
 
-We reread the six vendors’ public guides and compared them with [Ownvero Sign at b06cea0](https://github.com/kierantrestain/PACTORA/tree/b06cea00892eb857ef5c19781894b29385be38d6). The comparison covers one workflow per product. Vendor descriptions do not establish plan availability, user satisfaction or performance. We had no vendor test tenants. The Ownvero Sign links identify implementation and regression cases. See the [build report](../FINAL_BUILD_REPORT.md) for executed checks.
+We reread the six vendors’ public guides and compared them with [Ownvero Sign at b06cea0](https://github.com/kierantrestain/Ownvero-Sign/tree/b06cea00892eb857ef5c19781894b29385be38d6). The comparison covers one workflow per product. Vendor descriptions do not establish plan availability, user satisfaction or performance. We had no vendor test tenants. The Ownvero Sign links identify implementation and regression cases. See the [build report](../FINAL_BUILD_REPORT.md) for executed checks.
 
 | Product and documented workflow | Ownvero Sign implementation | What remains to verify or build |
 |---|---|---|
